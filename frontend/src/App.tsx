@@ -1,44 +1,16 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Activity,
-  Download,
-  LocateFixed,
-  RotateCcw,
-  RefreshCw,
-  Settings2,
-  X,
-} from "lucide-react";
+import { Activity, Download, LocateFixed, RotateCcw, RefreshCw, Settings2, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { exportPng, parseObserverDraft, postJson, stateQueryKey } from "./api";
 import { SkyCanvas } from "./SkyCanvas";
 import { StatusPanel } from "./StatusPanel";
 import { useMonitorState } from "./useMonitorState";
-import type {
-  Layers,
-  Observer,
-  ObserverDraft,
-  SceneStatus,
-  SkyScene,
-  TleStatus,
-} from "./types";
+import type { Layers, Observer, ObserverDraft, SceneStatus, SkyScene, TleStatus } from "./types";
 
-function Panel({
-  id,
-  title,
-  children,
-}: {
-  id: string;
-  title: string;
-  children: ReactNode;
-}) {
+function Panel({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <aside
-      id={id}
-      className="sky-sidebar"
-      popover="auto"
-      aria-labelledby={`${id}-title`}
-    >
+    <aside id={id} className="sky-sidebar" popover="auto" aria-labelledby={`${id}-title`}>
       <div className="overlay-heading">
         <h2 id={`${id}-title`}>{title}</h2>
         <button
@@ -105,9 +77,7 @@ function ObserverForm({ observer }: { observer: Observer | null | undefined }) {
             aria-label={label}
             placeholder={label}
             value={values[field]}
-            onChange={(event) =>
-              setDraft({ ...values, [field]: event.target.value })
-            }
+            onChange={(event) => setDraft({ ...values, [field]: event.target.value })}
           />
         ))}
       </div>
@@ -231,9 +201,7 @@ export function App() {
           <Panel id="config-panel" title="Configuration">
             <section className="sidebar-card control-card">
               <ObserverForm observer={snapshot?.sky?.observer} />
-              <CatalogActions
-                onResetCamera={() => sceneRef.current?.resetCamera()}
-              />
+              <CatalogActions onResetCamera={() => sceneRef.current?.resetCamera()} />
             </section>
             <section className="sidebar-card control-card">
               <p className="control-heading">Couches</p>
@@ -250,9 +218,7 @@ export function App() {
                       id={`layer-${layer}`}
                       type="checkbox"
                       checked={layers[layer]}
-                      onChange={(event) =>
-                        setLayers({ ...layers, [layer]: event.target.checked })
-                      }
+                      onChange={(event) => setLayers({ ...layers, [layer]: event.target.checked })}
                     />{" "}
                     {label}
                   </label>
@@ -267,11 +233,7 @@ export function App() {
             onStatus={setSceneStatus}
           />
           <Panel id="status-panel" title="Statut en direct">
-            <StatusPanel
-              snapshot={snapshot}
-              connection={connection}
-              sceneStatus={sceneStatus}
-            />
+            <StatusPanel snapshot={snapshot} connection={connection} sceneStatus={sceneStatus} />
           </Panel>
         </div>
       </section>
@@ -279,9 +241,7 @@ export function App() {
         <p className="scene-notice" role="status">
           {sceneStatus.error ||
             error?.message ||
-            (isPending
-              ? "Chargement des données..."
-              : "Reconnexion au flux en direct...")}
+            (isPending ? "Chargement des données..." : "Reconnexion au flux en direct...")}
         </p>
       )}
     </>

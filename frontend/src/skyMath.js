@@ -11,11 +11,7 @@ export function dotVec3(a, b) {
 }
 
 export function crossVec3(a, b) {
-  return [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
 export function normalizeVec3(vector) {
@@ -79,16 +75,16 @@ export function slerp(v0, v1, t) {
 
 export function normalizeProjection(width, height, projection) {
   return {
-    centerX: Number(projection?.center_x ?? ((width - 1) / 2)),
-    centerY: Number(projection?.center_y ?? ((height - 1) / 2)),
-    radius: Math.max(1, Number(projection?.radius ?? (Math.min(width, height) / 2))),
+    centerX: Number(projection?.center_x ?? (width - 1) / 2),
+    centerY: Number(projection?.center_y ?? (height - 1) / 2),
+    radius: Math.max(1, Number(projection?.radius ?? Math.min(width, height) / 2)),
     minElevation: Number(projection?.min_elevation_deg ?? 0),
     referenceFrame: String(projection?.reference_frame ?? "FRAME_EARTH"),
   };
 }
 
 export function gridCellToAzEl(x, y, projection) {
-  const dx = ((x + 0.5) - projection.centerX) / projection.radius;
+  const dx = (x + 0.5 - projection.centerX) / projection.radius;
   const dy = (projection.centerY - (y + 0.5)) / projection.radius;
   const radial = clamp(Math.hypot(dx, dy), 0, 1);
   return {
@@ -127,11 +123,13 @@ export function buildFovBoundaryVectors(dishVec, halfAngleDeg, segments = 96) {
       Math.cos(phi) * u[1] + Math.sin(phi) * v[1],
       Math.cos(phi) * u[2] + Math.sin(phi) * v[2],
     ];
-    points.push(normalizeVec3([
-      axis[0] * cosHalf + radial[0] * sinHalf,
-      axis[1] * cosHalf + radial[1] * sinHalf,
-      axis[2] * cosHalf + radial[2] * sinHalf,
-    ]));
+    points.push(
+      normalizeVec3([
+        axis[0] * cosHalf + radial[0] * sinHalf,
+        axis[1] * cosHalf + radial[1] * sinHalf,
+        axis[2] * cosHalf + radial[2] * sinHalf,
+      ]),
+    );
   }
 
   return points;

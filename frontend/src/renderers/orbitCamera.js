@@ -1,9 +1,4 @@
-import {
-  clamp,
-  crossVec3,
-  dotVec3,
-  normalizeVec3,
-} from "../skyMath.js";
+import { clamp, crossVec3, dotVec3, normalizeVec3 } from "../skyMath.js";
 
 const FULL_TURN = Math.PI * 2;
 const DEFAULT_OPTIONS = {
@@ -48,19 +43,27 @@ function buildPerspectiveMatrix(fovY, aspect, near, far) {
   const f = 1.0 / Math.tan(fovY * 0.5);
   const nf = 1.0 / (near - far);
   return new Float32Array([
-    f / Math.max(aspect, 1e-6), 0, 0, 0,
-    0, f, 0, 0,
-    0, 0, (far + near) * nf, -1,
-    0, 0, (2 * far * near) * nf, 0,
+    f / Math.max(aspect, 1e-6),
+    0,
+    0,
+    0,
+    0,
+    f,
+    0,
+    0,
+    0,
+    0,
+    (far + near) * nf,
+    -1,
+    0,
+    0,
+    2 * far * near * nf,
+    0,
   ]);
 }
 
 function buildLookAtMatrix(eye, target, up) {
-  const zAxis = normalizeVec3([
-    eye[0] - target[0],
-    eye[1] - target[1],
-    eye[2] - target[2],
-  ]);
+  const zAxis = normalizeVec3([eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]]);
 
   let xAxis = crossVec3(up, zAxis);
   if (Math.hypot(xAxis[0], xAxis[1], xAxis[2]) <= 1e-6) {
@@ -71,10 +74,22 @@ function buildLookAtMatrix(eye, target, up) {
   const yAxis = normalizeVec3(crossVec3(zAxis, xAxis));
 
   return new Float32Array([
-    xAxis[0], yAxis[0], zAxis[0], 0,
-    xAxis[1], yAxis[1], zAxis[1], 0,
-    xAxis[2], yAxis[2], zAxis[2], 0,
-    -dotVec3(xAxis, eye), -dotVec3(yAxis, eye), -dotVec3(zAxis, eye), 1,
+    xAxis[0],
+    yAxis[0],
+    zAxis[0],
+    0,
+    xAxis[1],
+    yAxis[1],
+    zAxis[1],
+    0,
+    xAxis[2],
+    yAxis[2],
+    zAxis[2],
+    0,
+    -dotVec3(xAxis, eye),
+    -dotVec3(yAxis, eye),
+    -dotVec3(zAxis, eye),
+    1,
   ]);
 }
 
@@ -135,7 +150,11 @@ export function createOrbitCamera(canvas, options = {}) {
     state.lastY = event.clientY;
 
     state.targetTheta = wrapAngle(state.targetTheta - dx * settings.rotateSpeed);
-    state.targetPhi = clamp(state.targetPhi + dy * settings.rotateSpeed, settings.minPhi, settings.maxPhi);
+    state.targetPhi = clamp(
+      state.targetPhi + dy * settings.rotateSpeed,
+      settings.minPhi,
+      settings.maxPhi,
+    );
     state.dirty = true;
   }
 
@@ -213,7 +232,8 @@ export function createOrbitCamera(canvas, options = {}) {
 
     getMatrices(aspect) {
       // Preserve the horizontal field on portrait screens instead of cropping the sky.
-      const fovY = 2 * Math.atan(Math.tan(settings.fovY * 0.5) / Math.min(1, Math.max(aspect, 1e-6)));
+      const fovY =
+        2 * Math.atan(Math.tan(settings.fovY * 0.5) / Math.min(1, Math.max(aspect, 1e-6)));
       const position = sphericalToCartesian(state.radius, state.theta, state.phi);
       const forward = normalizeVec3([-position[0], -position[1], -position[2]]);
       const up = Math.abs(dotVec3(forward, [0, 1, 0])) > 0.985 ? [0, 0, 1] : [0, 1, 0];

@@ -20,33 +20,24 @@ test("observer decimals preserve precision and accept a decimal comma", () => {
 test.each(["", " ", "0x20", "NaN", "Infinity", "91", "50.2oops"])(
   "rejects invalid latitude %s",
   (latitude) => {
-    expect(() =>
-      parseObserverDraft({ latitude, longitude: "4", altitude: "0" }),
-    ).toThrow();
+    expect(() => parseObserverDraft({ latitude, longitude: "4", altitude: "0" })).toThrow();
   },
 );
 
 test("blank altitude defaults to zero", () => {
-  expect(
-    parseObserverDraft({ latitude: "0", longitude: "0", altitude: "" })
-      .altitude_m,
-  ).toBe(0);
+  expect(parseObserverDraft({ latitude: "0", longitude: "0", altitude: "" }).altitude_m).toBe(0);
 });
 
 test("API errors expose the server message", async () => {
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ error: "Catalogue indisponible" }), {
-          status: 502,
-        }),
-      ),
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: "Catalogue indisponible" }), {
+        status: 502,
+      }),
+    ),
   );
-  await expect(requestJson("/api/tle/refresh")).rejects.toThrow(
-    "Catalogue indisponible",
-  );
+  await expect(requestJson("/api/tle/refresh")).rejects.toThrow("Catalogue indisponible");
 });
 
 test("a malformed successful response is not cached as data", async () => {

@@ -7,11 +7,7 @@ type StatusPanelProps = {
   sceneStatus: SceneStatus;
 };
 
-export function StatusPanel({
-  snapshot,
-  connection,
-  sceneStatus,
-}: StatusPanelProps) {
+export function StatusPanel({ snapshot, connection, sceneStatus }: StatusPanelProps) {
   const status = snapshot?.status ?? {};
   const meta = snapshot?.meta ?? {};
   const sky = snapshot?.sky ?? {};
@@ -42,8 +38,7 @@ export function StatusPanel({
       </div>
       <div className="sky-footer">
         <div id="sky-status" className="sky-meta">
-          <strong>Connexion</strong>{" "}
-          {connection === "open" ? "En direct" : "Reconnexion"}
+          <strong>Connexion</strong> {connection === "open" ? "En direct" : "Reconnexion"}
           <br />
           <strong>Antenne</strong>{" "}
           {dish.azimuth != null && dish.elevation != null
@@ -70,8 +65,7 @@ export function StatusPanel({
             ? `${(stats.coverage * 100).toFixed(1)}% du ciel obstrué`
             : "pas de statistiques"}
           <br />
-          <strong>Projection</strong>{" "}
-          {sky.projection?.reference_frame || "FRAME_EARTH"}
+          <strong>Projection</strong> {sky.projection?.reference_frame || "FRAME_EARTH"}
         </div>
         <div id="sky-clusters" className="sky-meta sky-meta-right">
           <strong>Satellites</strong>{" "}
@@ -84,13 +78,11 @@ export function StatusPanel({
           {(tle.newest_epoch_age_days ?? 0) > 7 && (
             <>
               <strong>TLE anciens</strong> Le plus récent date de{" "}
-              {Math.floor(tle.newest_epoch_age_days ?? 0)} jours. Positions
-              incertaines.
+              {Math.floor(tle.newest_epoch_age_days ?? 0)} jours. Positions incertaines.
               <br />
             </>
           )}
-          <strong>Traces</strong> {sky.passive_tracking?.total_events || 0}{" "}
-          événements passifs
+          <strong>Traces</strong> {sky.passive_tracking?.total_events || 0} événements passifs
         </div>
       </div>
     </section>

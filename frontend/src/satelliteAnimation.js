@@ -12,10 +12,11 @@ export function satelliteAppearance(segment, sample, nowSeconds, dishVector, cos
   const entry = segment.tEntryMs / 1000;
   const exit = segment.tExitMs / 1000;
   // Fade entirely INSIDE the cone. Never hold or extrapolate an expired track.
-  const opacity = smoothFade(quality / 0.065)
-    * smoothFade((nowSeconds - entry) / 1.5)
-    * smoothFade((exit - nowSeconds) / 1.5)
-    * smoothFade((nowSeconds - segment.firstSeenSeconds) / 0.6);
+  const opacity =
+    smoothFade(quality / 0.065) *
+    smoothFade((nowSeconds - entry) / 1.5) *
+    smoothFade((exit - nowSeconds) / 1.5) *
+    smoothFade((nowSeconds - segment.firstSeenSeconds) / 0.6);
   return { quality, opacity };
 }
 

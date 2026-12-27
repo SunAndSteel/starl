@@ -42,11 +42,15 @@ Vérifications frontend (Node.js 24.15+ pour les tests) :
 
 ```bash
 bun --cwd frontend run typecheck
+bun --cwd frontend run lint
+bun --cwd frontend run format:check
 bun --cwd frontend run test
 bun --cwd frontend run build
 ```
 
 Le build vérifie TypeScript avant de produire `frontend/dist`. Les composants, la couche réseau et le contrôleur de scène sont en TypeScript strict ; les modules de géométrie, d'animation et les renderers regl existants restent en JavaScript, avec leurs tests de non-régression.
+
+Formater le frontend avec `bun --cwd frontend run format` (Oxfmt), et appliquer les corrections automatiques de lint avec `bun --cwd frontend run lint:fix` (Oxlint). Les fichiers générés dans `dist/` et les ressources de `public/` sont exclus.
 
 ## Structure
 

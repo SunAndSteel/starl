@@ -9,18 +9,13 @@ export async function requestJson<TResponse>(
   const response = await fetch(url, options);
   const result = await response.json().catch(() => null);
   if (!response.ok || result?.error) {
-    throw new Error(
-      result?.error || result?.detail || `${url} : HTTP ${response.status}`,
-    );
+    throw new Error(result?.error || result?.detail || `${url} : HTTP ${response.status}`);
   }
   if (result === null) throw new Error(`${url} : reponse JSON invalide`);
   return result;
 }
 
-export function postJson<TResponse>(
-  url: string,
-  payload?: unknown,
-): Promise<TResponse> {
+export function postJson<TResponse>(url: string, payload?: unknown): Promise<TResponse> {
   return requestJson<TResponse>(url, {
     method: "POST",
     headers: payload ? { "Content-Type": "application/json" } : undefined,
@@ -34,9 +29,7 @@ export function parseObserverDraft(draft: ObserverDraft) {
       .trim()
       .replace(/\s+/g, "")
       .replace(",", ".");
-    return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)
-      ? Number(normalized)
-      : NaN;
+    return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized) ? Number(normalized) : NaN;
   };
   const latitude = parseDecimal(draft.latitude);
   const longitude = parseDecimal(draft.longitude);
@@ -46,9 +39,7 @@ export function parseObserverDraft(draft: ObserverDraft) {
     Math.abs(latitude) > 90 ||
     Math.abs(longitude) > 180
   ) {
-    throw new Error(
-      "Entre une latitude, une longitude et une altitude valides.",
-    );
+    throw new Error("Entre une latitude, une longitude et une altitude valides.");
   }
   return { latitude, longitude, altitude_m: altitude };
 }

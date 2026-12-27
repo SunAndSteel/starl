@@ -15,15 +15,11 @@ export function formatBps(value: number | null | undefined) {
 }
 
 export function formatMs(value: number | null | undefined) {
-  return value != null && Number.isFinite(value)
-    ? `${value.toFixed(1)} ms`
-    : "n/d";
+  return value != null && Number.isFinite(value) ? `${value.toFixed(1)} ms` : "n/d";
 }
 
 export function formatPct(value: number | null | undefined) {
-  return value != null && Number.isFinite(value)
-    ? `${(value * 100).toFixed(2)}%`
-    : "n/d";
+  return value != null && Number.isFinite(value) ? `${(value * 100).toFixed(2)}%` : "n/d";
 }
 
 export function formatUptime(seconds: number | null | undefined) {

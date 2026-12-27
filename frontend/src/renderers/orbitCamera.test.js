@@ -6,18 +6,20 @@ function fixture() {
   const handlers = {};
   const canvas = {
     classList: { toggle() {} },
-    addEventListener(name, callback) { handlers[name] = callback; },
+    addEventListener(name, callback) {
+      handlers[name] = callback;
+    },
     removeEventListener() {},
   };
   return { camera: createOrbitCamera(canvas), handlers };
 }
 
 test("camera damping is independent of refresh rate", () => {
-  const results = [30, 60, 120].map(fps => {
+  const results = [30, 60, 120].map((fps) => {
     const { camera, handlers } = fixture();
     camera.tick(0);
     handlers.wheel({ preventDefault() {}, deltaY: 400 });
-    for (let frame = 1; frame <= fps; frame++) camera.tick(frame * 1000 / fps);
+    for (let frame = 1; frame <= fps; frame++) camera.tick((frame * 1000) / fps);
     return camera.getMatrices(1).radius;
   });
   assert.ok(Math.max(...results) - Math.min(...results) < 1e-4);

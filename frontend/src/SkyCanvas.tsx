@@ -10,12 +10,7 @@ type SkyCanvasProps = {
   onStatus(status: SceneStatus): void;
 };
 
-export function SkyCanvas({
-  snapshot,
-  layers,
-  sceneRef,
-  onStatus,
-}: SkyCanvasProps) {
+export function SkyCanvas({ snapshot, layers, sceneRef, onStatus }: SkyCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -44,33 +39,22 @@ export function SkyCanvas({
   return (
     <div className="sky-main">
       <div className="sky-stage" ref={stageRef}>
-        <canvas
-          id="sky-scene"
-          ref={canvasRef}
-          aria-label="Ciel Starlink en 3D"
-        />
+        <canvas id="sky-scene" ref={canvasRef} aria-label="Ciel Starlink en 3D" />
         <div className="sky-cardinals" aria-hidden="true">
-          {Object.entries({ n: "N", s: "S", e: "E", o: "O" }).map(
-            ([id, label]) => (
-              <span
-                key={id}
-                id={`sky-cardinal-${id}`}
-                className="sky-cardinal"
-                ref={(node) => {
-                  cardinalsRef.current[label] = node;
-                }}
-              >
-                {label}
-              </span>
-            ),
-          )}
+          {Object.entries({ n: "N", s: "S", e: "E", o: "O" }).map(([id, label]) => (
+            <span
+              key={id}
+              id={`sky-cardinal-${id}`}
+              className="sky-cardinal"
+              ref={(node) => {
+                cardinalsRef.current[label] = node;
+              }}
+            >
+              {label}
+            </span>
+          ))}
         </div>
-        <div
-          ref={tooltipRef}
-          className="satellite-tooltip"
-          role="tooltip"
-          hidden
-        />
+        <div ref={tooltipRef} className="satellite-tooltip" role="tooltip" hidden />
       </div>
     </div>
   );

@@ -1,13 +1,6 @@
 import { StrictMode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { stateQueryKey } from "./api";
@@ -154,12 +147,8 @@ test("rejects invalid observer input without sending a mutation", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Définir position" }));
 
-  await screen.findByText(
-    "Entre une latitude, une longitude et une altitude valides.",
-  );
-  expect(
-    vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/observer"),
-  ).toBe(false);
+  await screen.findByText("Entre une latitude, une longitude et une altitude valides.");
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/observer")).toBe(false);
 });
 
 test("layer toggles and camera reset update the existing scene", async () => {
@@ -168,12 +157,8 @@ test("layer toggles and camera reset update the existing scene", async () => {
   const scene = vi.mocked(createSkyScene).mock.results.at(-1)?.value;
   const sceneCount = vi.mocked(createSkyScene).mock.calls.length;
 
-  fireEvent.click(
-    screen.getByRole("checkbox", { name: "Satellites en direct" }),
-  );
-  fireEvent.click(
-    screen.getByRole("button", { name: "Réinitialiser la caméra" }),
-  );
+  fireEvent.click(screen.getByRole("checkbox", { name: "Satellites en direct" }));
+  fireEvent.click(screen.getByRole("button", { name: "Réinitialiser la caméra" }));
 
   expect(scene.update).toHaveBeenLastCalledWith(snapshot, {
     mask: true,
@@ -190,11 +175,7 @@ test("TLE failures are visible and re-enable the action", async () => {
     vi.fn(
       async (url) =>
         new Response(
-          JSON.stringify(
-            url === "/api/tle/refresh"
-              ? { error: "Source indisponible" }
-              : snapshot,
-          ),
+          JSON.stringify(url === "/api/tle/refresh" ? { error: "Source indisponible" } : snapshot),
           { status: url === "/api/tle/refresh" ? 502 : 200 },
         ),
     ),
@@ -204,14 +185,10 @@ test("TLE failures are visible and re-enable the action", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Rafraîchir TLE" }));
 
-  await screen.findByText(
-    "Échec : Source indisponible. Catalogue précédent conservé.",
+  await screen.findByText("Échec : Source indisponible. Catalogue précédent conservé.");
+  expect(screen.getByRole("button", { name: "Rafraîchir TLE" }).hasAttribute("disabled")).toBe(
+    false,
   );
-  expect(
-    screen
-      .getByRole("button", { name: "Rafraîchir TLE" })
-      .hasAttribute("disabled"),
-  ).toBe(false);
 });
 
 test("StrictMode and unmount release every scene and WebSocket", async () => {

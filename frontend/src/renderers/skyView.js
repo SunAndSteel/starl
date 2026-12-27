@@ -50,11 +50,7 @@ function createStaticGeometry(regl, data, components, primitive = "line strip", 
 }
 
 function scaleVector(vector, radius) {
-  return [
-    vector[0] * radius,
-    vector[1] * radius,
-    vector[2] * radius,
-  ];
+  return [vector[0] * radius, vector[1] * radius, vector[2] * radius];
 }
 
 function buildElevationRing(elevationDeg, radius = GUIDE_RADIUS, segments = 160, alpha = 0.12) {
@@ -115,8 +111,12 @@ export function createSkyRenderer(canvas) {
   const satelliteStream = createStream(regl, 6);
   const lineStream = createStream(regl, 4);
   const groundBuffer = regl.buffer([
-    [-3, -3], [3, -3], [3, 3],
-    [-3, -3], [3, 3], [-3, 3],
+    [-3, -3],
+    [3, -3],
+    [3, 3],
+    [-3, -3],
+    [3, 3],
+    [-3, 3],
   ]);
 
   const blendState = {

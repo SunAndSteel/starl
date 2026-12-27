@@ -1,10 +1,6 @@
 import { createSkyRenderer } from "./renderers/skyView.js";
 import { buildDishModel, buildObstructionMesh } from "./skyGeometry.js";
-import {
-  createSatelliteClock,
-  sampleTrack,
-  satelliteAppearance,
-} from "./satelliteAnimation.js";
+import { createSatelliteClock, sampleTrack, satelliteAppearance } from "./satelliteAnimation.js";
 import {
   azelToXYZ,
   buildFovBoundaryVectors,
@@ -21,9 +17,7 @@ import type {
   SkyScene,
 } from "./types";
 
-type CameraState = ReturnType<
-  ReturnType<typeof createSkyRenderer>["getCameraState"]
->;
+type CameraState = ReturnType<ReturnType<typeof createSkyRenderer>["getCameraState"]>;
 type Projection = ReturnType<typeof normalizeProjection>;
 type TrackPoint = {
   t: number;
@@ -134,9 +128,7 @@ export function createSkyScene({
     console.error("Sky WebGL renderer initialization failed.", error);
     skyRendererSupportsWebgl = false;
     initialSkyRenderError =
-      error instanceof Error
-        ? error.message
-        : "Sky WebGL renderer initialization failed.";
+      error instanceof Error ? error.message : "Sky WebGL renderer initialization failed.";
   }
 
   const state: {
@@ -221,10 +213,7 @@ export function createSkyScene({
       vector[2],
       1,
     ]);
-    const clipPosition = multiplyMat4Vec4(
-      cameraState.projectionMatrix,
-      viewPosition,
-    );
+    const clipPosition = multiplyMat4Vec4(cameraState.projectionMatrix, viewPosition);
     const w = clipPosition[3];
     if (!Number.isFinite(w) || Math.abs(w) <= 1e-6) {
       return null;
@@ -241,11 +230,7 @@ export function createSkyScene({
     };
   }
 
-  function updateSatelliteTooltip(
-    cameraState: CameraState | null,
-    now: number,
-    enabled: boolean,
-  ) {
+  function updateSatelliteTooltip(cameraState: CameraState | null, now: number, enabled: boolean) {
     satelliteTooltip.hidden = true;
     if (!satellitePointer || !enabled || !cameraState) return;
     const bounds = skyCanvas.getBoundingClientRect();
@@ -274,8 +259,7 @@ export function createSkyScene({
     satelliteTooltip.hidden = false;
     const stage = skyStage.getBoundingClientRect();
     const left = satellitePointer.x - stage.left + 14;
-    const top =
-      satellitePointer.y - stage.top - satelliteTooltip.offsetHeight - 12;
+    const top = satellitePointer.y - stage.top - satelliteTooltip.offsetHeight - 12;
     satelliteTooltip.style.left = `${clamp(left, 8, Math.max(8, stage.width - satelliteTooltip.offsetWidth - 8))}px`;
     satelliteTooltip.style.top = `${clamp(top, 8, Math.max(8, stage.height - satelliteTooltip.offsetHeight - 8))}px`;
   }
@@ -321,47 +305,31 @@ export function createSkyScene({
 
   function parseSegmentPayload(segment: SatelliteSegment, index: number) {
     const segmentId = String(segment?.segment_id ?? `segment-${index}`);
-    const satId = String(
-      segment?.sat_id ?? segment?.norad_id ?? `sat-${index}`,
-    );
+    const satId = String(segment?.sat_id ?? segment?.norad_id ?? `sat-${index}`);
     const trackEntries = Array.isArray(segment?.track) ? segment.track : [];
     if (trackEntries.length < 2) {
       return null;
     }
 
-    const rawQualityEntries = Array.isArray(segment?.quality_track)
-      ? segment.quality_track
-      : [];
+    const rawQualityEntries = Array.isArray(segment?.quality_track) ? segment.quality_track : [];
     const beamQualityEntries =
-      Array.isArray(segment?.beam_quality_track) &&
-      segment.beam_quality_track.length
+      Array.isArray(segment?.beam_quality_track) && segment.beam_quality_track.length
         ? segment.beam_quality_track
         : rawQualityEntries;
     const track: Array<TrackPoint> = [];
 
-    for (
-      let pointIndex = 0;
-      pointIndex < trackEntries.length;
-      pointIndex += 1
-    ) {
+    for (let pointIndex = 0; pointIndex < trackEntries.length; pointIndex += 1) {
       const point = trackEntries[pointIndex];
       const timestamp = Number(point?.[0]);
       const azimuth = Number(point?.[1]);
       const elevation = Number(point?.[2]);
-      if (
-        !Number.isFinite(timestamp) ||
-        !Number.isFinite(azimuth) ||
-        !Number.isFinite(elevation)
-      ) {
+      if (!Number.isFinite(timestamp) || !Number.isFinite(azimuth) || !Number.isFinite(elevation)) {
         return null;
       }
       const rawQuality = Number(rawQualityEntries[pointIndex]?.[1]);
       const beamQuality = Number(beamQualityEntries[pointIndex]?.[1]);
       const previous = track.at(-1);
-      if (
-        previous &&
-        (timestamp <= previous.t || timestamp - previous.t > 2.000001)
-      ) {
+      if (previous && (timestamp <= previous.t || timestamp - previous.t > 2.000001)) {
         return null;
       }
       track.push({
@@ -380,11 +348,7 @@ export function createSkyScene({
 
     const tEntryMs = parseUnixTimestampMs(segment?.t_entry);
     const tExitMs = parseUnixTimestampMs(segment?.t_exit);
-    if (
-      !Number.isFinite(tEntryMs) ||
-      !Number.isFinite(tExitMs) ||
-      tEntryMs >= tExitMs
-    ) {
+    if (!Number.isFinite(tEntryMs) || !Number.isFinite(tExitMs) || tEntryMs >= tExitMs) {
       return null;
     }
 
@@ -400,15 +364,9 @@ export function createSkyScene({
 
   function updateSatelliteSegments(snapshot: MonitorSnapshot | undefined) {
     const sky = snapshot?.sky || {};
-    if (
-      Number.isFinite(sky.generated_at) &&
-      sky.generated_at === state.satelliteGeneration
-    )
-      return;
+    if (Number.isFinite(sky.generated_at) && sky.generated_at === state.satelliteGeneration) return;
     state.satelliteGeneration = sky.generated_at ?? null;
-    const nextSegments = Array.isArray(sky.satellite_segments)
-      ? sky.satellite_segments
-      : [];
+    const nextSegments = Array.isArray(sky.satellite_segments) ? sky.satellite_segments : [];
     const previousIds = new Set(state.satelliteSegments.keys());
     const updatedSegments = new Map();
 
@@ -420,17 +378,14 @@ export function createSkyScene({
       const previous = state.satelliteSegments.get(parsed.segmentId);
       updatedSegments.set(parsed.segmentId, {
         ...parsed,
-        firstSeenSeconds:
-          previous?.firstSeenSeconds ?? satelliteClock.now() / 1000,
+        firstSeenSeconds: previous?.firstSeenSeconds ?? satelliteClock.now() / 1000,
       });
     });
 
     state.satelliteSegments = updatedSegments;
     if (skyDebugEnabled) {
       const currentIds = Array.from(updatedSegments.keys());
-      const added = currentIds
-        .filter((segmentId) => !previousIds.has(segmentId))
-        .slice(0, 8);
+      const added = currentIds.filter((segmentId) => !previousIds.has(segmentId)).slice(0, 8);
       const removed = Array.from(previousIds)
         .filter((segmentId) => !updatedSegments.has(segmentId))
         .slice(0, 8);
@@ -468,13 +423,7 @@ export function createSkyScene({
       if (!sample) continue;
       const { vector } = sample;
       const { azimuth, elevation } = xyzToAzEl(vector);
-      const appearance = satelliteAppearance(
-        segment,
-        sample,
-        nowSeconds,
-        dishVector,
-        cosHalf,
-      );
+      const appearance = satelliteAppearance(segment, sample, nowSeconds, dishVector, cosHalf);
       if (appearance.opacity <= 0) continue;
 
       satellites.push({
@@ -491,16 +440,12 @@ export function createSkyScene({
     }
 
     satellites.sort(
-      (left, right) =>
-        right.quality - left.quality || right.elevation - left.elevation,
+      (left, right) => right.quality - left.quality || right.elevation - left.elevation,
     );
     return satellites;
   }
 
-  function buildSatellitePointLayer(
-    satellites: Array<AnimatedSatellite>,
-    radius: number,
-  ) {
+  function buildSatellitePointLayer(satellites: Array<AnimatedSatellite>, radius: number) {
     if (!satellites?.length) {
       return EMPTY_FLOAT32;
     }
@@ -523,10 +468,7 @@ export function createSkyScene({
     if (!Number.isFinite(dish?.azimuth) || !Number.isFinite(dish?.elevation)) {
       return EMPTY_FLOAT32;
     }
-    const point = scaleVector(
-      azelToXYZ(dish.azimuth, dish.elevation),
-      DISH_AXIS_RADIUS,
-    );
+    const point = scaleVector(azelToXYZ(dish.azimuth, dish.elevation), DISH_AXIS_RADIUS);
     return new Float32Array([0, 0, 0, 0.42, point[0], point[1], point[2], 0.9]);
   }
 
@@ -576,11 +518,7 @@ export function createSkyScene({
     now: number,
   ): SceneData {
     const cacheKey = `${active.mask}|${active.dish}`;
-    if (
-      cachedSkyScene &&
-      cachedSkySceneKey === cacheKey &&
-      cachedSkyScene.snapshot === snapshot
-    ) {
+    if (cachedSkyScene && cachedSkySceneKey === cacheKey && cachedSkyScene.snapshot === snapshot) {
       return {
         ...cachedSkyScene.scene,
         satellites: buildSatellitePointLayer(
@@ -595,9 +533,7 @@ export function createSkyScene({
     const height = dimensions.height || 0;
     const layers = sky.layers || {};
     const dish = sky.dish || {};
-    const obstructionGrid = layers.average?.length
-      ? layers.average
-      : layers.current;
+    const obstructionGrid = layers.average?.length ? layers.average : layers.current;
     const satellites = active.live ? animatedLiveSatellites(now) : [];
     const dishModel = active.dish
       ? buildDishModel(dish)
@@ -617,10 +553,7 @@ export function createSkyScene({
         },
       ],
       layers: [],
-      satellites: buildSatellitePointLayer(
-        satellites,
-        GRID_LAYER_RADII.satellites,
-      ),
+      satellites: buildSatellitePointLayer(satellites, GRID_LAYER_RADII.satellites),
       lineLayers: [
         {
           points: active.dish ? dishModel.outline : EMPTY_FLOAT32,
@@ -658,27 +591,18 @@ export function createSkyScene({
     );
     if (state.skyRendererSupportsWebgl && skyRenderer) {
       try {
-        skyRenderer.render(
-          buildSkyScene(state.snapshot, projection, active, now),
-        );
+        skyRenderer.render(buildSkyScene(state.snapshot, projection, active, now));
       } catch (error) {
         console.error("Sky WebGL draw failed.", error);
         state.skyRendererSupportsWebgl = false;
-        state.skyRenderError =
-          error instanceof Error ? error.message : "Sky WebGL draw failed.";
+        state.skyRenderError = error instanceof Error ? error.message : "Sky WebGL draw failed.";
       }
     }
     skyCanvas.style.display = state.skyRendererSupportsWebgl ? "block" : "none";
     const camera =
-      state.skyRendererSupportsWebgl && skyRenderer
-        ? skyRenderer.getCameraState()
-        : null;
+      state.skyRendererSupportsWebgl && skyRenderer ? skyRenderer.getCameraState() : null;
     updateSkyCardinals(camera);
-    updateSatelliteTooltip(
-      camera,
-      now,
-      active.live && state.skyRendererSupportsWebgl,
-    );
+    updateSatelliteTooltip(camera, now, active.live && state.skyRendererSupportsWebgl);
     const uiTime = performance.now();
     if (uiTime - lastStatusAt >= 1000) {
       lastStatusAt = uiTime;

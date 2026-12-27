@@ -9,8 +9,7 @@ export function useMonitorState() {
   const [connection, setConnection] = useState<ConnectionState>("connecting");
   const query = useQuery({
     queryKey: stateQueryKey,
-    queryFn: ({ signal }) =>
-      requestJson<MonitorSnapshot>("/api/state", { signal }),
+    queryFn: ({ signal }) => requestJson<MonitorSnapshot>("/api/state", { signal }),
     staleTime: Infinity,
     structuralSharing: false,
     retry: 1,

@@ -4,7 +4,10 @@ import { azelToXYZ, xyzToAzEl, buildFovBoundaryVectors, dotVec3 } from "./skyMat
 import { createSatelliteClock, sampleTrack, satelliteAppearance } from "./satelliteAnimation.js";
 
 const point = (t, az, el = 50, quality = 1) => ({
-  t, vector: azelToXYZ(az, el), quality, rawQuality: quality,
+  t,
+  vector: azelToXYZ(az, el),
+  quality,
+  rawQuality: quality,
 });
 
 test("SLERP crosses north by the short arc and stays normalized", () => {
@@ -38,7 +41,7 @@ test("tilted cone uses the same East Up North frame", () => {
   assert.ok(Math.abs(azelToXYZ(90, 0)[0] - 1) < 1e-12);
   const axis = azelToXYZ(353, 69);
   for (const vector of buildFovBoundaryVectors(axis, 55)) {
-    assert.ok(Math.abs(dotVec3(axis, vector) - Math.cos(55 * Math.PI / 180)) < 1e-12);
+    assert.ok(Math.abs(dotVec3(axis, vector) - Math.cos((55 * Math.PI) / 180)) < 1e-12);
   }
 });
 
@@ -59,9 +62,9 @@ test("clock corrections are continuous and ignore old snapshots", () => {
 test("satellites fade before exit and stay invisible outside the cone", () => {
   const segment = { tEntryMs: 10000, tExitMs: 20000, firstSeenSeconds: 10 };
   const axis = azelToXYZ(0, 90);
-  const cosHalf = Math.cos(55 * Math.PI / 180);
+  const cosHalf = Math.cos((55 * Math.PI) / 180);
   const sample = point(15, 0, 90);
-  const opacity = t => satelliteAppearance(segment, sample, t, axis, cosHalf).opacity;
+  const opacity = (t) => satelliteAppearance(segment, sample, t, axis, cosHalf).opacity;
   assert.equal(opacity(10), 0);
   assert.equal(opacity(15), 1);
   assert.ok(opacity(19) > opacity(19.9));

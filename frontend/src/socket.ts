@@ -36,11 +36,7 @@ export function createSocketClient({ url, onMessage, onState }: SocketOptions) {
       if (closed) return;
       try {
         const snapshot = JSON.parse(event.data);
-        if (
-          !snapshot ||
-          typeof snapshot !== "object" ||
-          Array.isArray(snapshot)
-        ) {
+        if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
           throw new Error("Expected a telemetry snapshot");
         }
         await onMessage(snapshot);
