@@ -8,7 +8,7 @@ import type {
   SatelliteProps,
 } from "./types.ts";
 
-/** Compile les shaders et les commandes regl sans modifier leur ordre d'execution. */
+/** Compile les shaders et les commandes regl */
 export function createDrawCommands(regl: REGL.Regl, groundBuffer: REGL.Buffer) {
   const blendState: REGL.DrawConfig["blend"] = {
     enable: true,

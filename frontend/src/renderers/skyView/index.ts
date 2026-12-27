@@ -6,7 +6,7 @@ import { createDrawCommands } from "./commands.ts";
 import type REGL from "regl";
 import type { CameraUniforms, SceneData } from "./types.ts";
 
-/** Cree le moteur WebGL et gere le cycle de vie de ses ressources. */
+/** Moteur WebGL */
 export function createSkyRenderer(canvas: HTMLCanvasElement) {
   const regl = createREGL({
     canvas,
@@ -42,7 +42,6 @@ export function createSkyRenderer(canvas: HTMLCanvasElement) {
     drawSatellites,
   } = createDrawCommands(regl, groundBuffer);
 
-  /** Ajuste la surface de dessin a la taille CSS et a la densite de pixels. */
   function resize() {
     const dpr = window.devicePixelRatio || 1;
     const width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
@@ -77,7 +76,7 @@ export function createSkyRenderer(canvas: HTMLCanvasElement) {
   }
 
   return {
-    /** Dessine la scene dans l'ordre sol, reperes, surfaces, lignes et satellites. */
+    /** Dessine la scéne dans l'ordre sol, repères, surfaces, lignes et satellites. */
     render(scene: SceneData | null) {
       const layout = resize();
       const cameraState = {
@@ -159,23 +158,20 @@ export function createSkyRenderer(canvas: HTMLCanvasElement) {
       }
     },
 
-    /** Avance l'inertie de la camera pour la prochaine image. */
     tick() {
       return camera.tick();
     },
 
-    /** Retablit le cadrage initial. */
     resetCamera() {
       camera.reset();
     },
 
-    /** Expose les matrices pour aligner les annotations DOM avec la scene. */
+    /** Expose les matrices pour aligner les annotations du DOM avec la scène. */
     getCameraState() {
       const aspect = Math.max(canvas.clientWidth / Math.max(canvas.clientHeight, 1), 1e-6);
       return camera.getMatrices(aspect);
     },
 
-    /** Libere les buffers, les ecouteurs de camera et le contexte regl. */
     destroy() {
       camera.destroy();
       guideGeometry.destroy();

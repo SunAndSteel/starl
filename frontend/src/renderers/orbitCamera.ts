@@ -19,7 +19,7 @@ const DEFAULT_OPTIONS = {
   far: 20.0,
 };
 
-/** Ramene un angle en radians dans un tour complet. */
+/** Ramène un angle en radians dans un tour complet. */
 function wrapAngle(value: number) {
   return ((value % FULL_TURN) + FULL_TURN) % FULL_TURN;
 }
@@ -28,7 +28,7 @@ function lerpScalar(from: number, to: number, alpha: number) {
   return from + (to - from) * alpha;
 }
 
-/** Suit le plus court arc pour amortir la rotation de la camera. */
+/** Suit l'arc le plus court pour amortir la rotation de la caméra. */
 function lerpAngle(from: number, to: number, alpha: number) {
   const delta = ((((to - from) % FULL_TURN) + FULL_TURN + Math.PI) % FULL_TURN) - Math.PI;
   return from + delta * alpha;
@@ -66,7 +66,7 @@ function buildPerspectiveMatrix(fovY: number, aspect: number, near: number, far:
   ]);
 }
 
-/** Oriente la vue vers la cible avec un axe vertical non degenere. */
+/** Oriente la vue vers la cible */
 function buildLookAtMatrix(eye: Vector3, target: Vector3, up: Vector3) {
   const zAxis = normalizeVec3([eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]]);
 
@@ -98,7 +98,7 @@ function buildLookAtMatrix(eye: Vector3, target: Vector3, up: Vector3) {
   ]);
 }
 
-/** Installe une camera orbitale amortie et ses gestionnaires de pointeur. */
+/** Initialise la caméra et ses gestionnaires de pointeur. */
 export function createOrbitCamera(
   canvas: HTMLCanvasElement,
   options: Partial<typeof DEFAULT_OPTIONS> = {},
@@ -240,7 +240,7 @@ export function createOrbitCamera(
       return changed;
     },
 
-    /** Calcule la vue et preserve le champ horizontal sur les ecrans portrait. */
+    /** Calcule la vue et préserve le champ horizontal sur les écrans portrait. */
     getMatrices(aspect: number) {
       const fovY =
         2 * Math.atan(Math.tan(settings.fovY * 0.5) / Math.min(1, Math.max(aspect, 1e-6)));
@@ -258,7 +258,6 @@ export function createOrbitCamera(
       };
     },
 
-    /** Retablit la position initiale de la camera. */
     reset() {
       state.theta = defaults.theta;
       state.phi = defaults.phi;
@@ -269,7 +268,6 @@ export function createOrbitCamera(
       state.dirty = true;
     },
 
-    /** Retire les ecouteurs installes sur le canvas. */
     destroy() {
       stopDragging();
       canvas.removeEventListener("pointerdown", onPointerDown);

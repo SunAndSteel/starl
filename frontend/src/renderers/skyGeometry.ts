@@ -4,7 +4,7 @@ import type { Dish } from "../types";
 
 const EMPTY = new Float32Array(0);
 
-/** Construit le maillage entrelace et le contour de l'antenne orientee. */
+/** Construit le maillage entrelacé et le contour de l'antenne orientée. */
 export function buildDishModel(dish: Dish) {
   if (
     dish.azimuth == null ||
@@ -142,7 +142,7 @@ export function buildDishModel(dish: Dish) {
   return { mesh: new Float32Array(mesh), outline: new Float32Array(outline) };
 }
 
-/** Projette chaque cellule valide sur la sphere dans le repere des satellites. */
+/** Projette chaque cellule valide sur la sphère dans le repère des satellites. */
 export function buildObstructionMesh(
   grid: ReadonlyArray<ReadonlyArray<number>> | undefined,
   width: number,

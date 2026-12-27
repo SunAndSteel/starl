@@ -36,7 +36,12 @@ export function normalizeVec3(vector: Vector3) {
   return [x / length, y / length, z / length];
 }
 
-/** Convertit les angles en degres : X est, Y zenith, Z nord. */
+/** 
+ * Convertit les angles en degrés.
+ * X est
+ * Y zenith
+ * Z nord 
+ * */
 export function azelToXYZ(azimuthDeg: number, elevationDeg: number) {
   const azimuth = (azimuthDeg * Math.PI) / 180;
   const elevation = (elevationDeg * Math.PI) / 180;
@@ -47,7 +52,7 @@ export function azelToXYZ(azimuthDeg: number, elevationDeg: number) {
   ]);
 }
 
-/** Retrouve l'azimut et l'elevation en degres d'une direction. */
+/** Retrouve l'azimut et l'élevation en degrés d'une direction (x, y, z). */
 export function xyzToAzEl(vector: Vector3) {
   const [x, y, z] = normalizeVec3(vector);
   return {
@@ -56,7 +61,7 @@ export function xyzToAzEl(vector: Vector3) {
   };
 }
 
-/** Interpole sur la sphere sans discontinuite au passage de l'azimut zero. */
+/** Interpole sur la sphère sans discontinuité au passage de l'azimut zero. */
 export function slerp(v0: Vector3, v1: Vector3, t: number) {
   const from = normalizeVec3(v0);
   const to = normalizeVec3(v1);
@@ -68,10 +73,12 @@ export function slerp(v0: Vector3, v1: Vector3, t: number) {
       from[2] + (to[2] - from[2]) * t,
     ]);
   }
+  
   const theta = Math.acos(dot);
   if (Math.abs(theta) < 1e-6) {
     return from;
   }
+  
   const sinTheta = Math.sin(theta);
   if (Math.abs(sinTheta) < 1e-6) {
     return normalizeVec3([
@@ -80,6 +87,7 @@ export function slerp(v0: Vector3, v1: Vector3, t: number) {
       from[2] + (to[2] - from[2]) * t,
     ]);
   }
+  
   const s0 = Math.sin((1 - t) * theta) / sinTheta;
   const s1 = Math.sin(t * theta) / sinTheta;
   return normalizeVec3([
@@ -89,7 +97,7 @@ export function slerp(v0: Vector3, v1: Vector3, t: number) {
   ]);
 }
 
-/** Complete les metadonnees polaires avec les dimensions de la grille. */
+/** Complète les metadonnées polaires avec les dimensions de la grille. */
 export function normalizeProjection(width: number, height: number, projection: ProjectionMetadata) {
   return {
     centerX: Number(projection?.center_x ?? (width - 1) / 2),
@@ -115,7 +123,7 @@ export function gridCellToAzEl(x: number, y: number, projection: Projection) {
   };
 }
 
-/** Construit une base orthonormale perpendiculaire a la direction. */
+/** Construit une base orthonormale perpendiculaire à la direction. */
 export function buildPerpendicularBasis(direction: Vector3) {
   const axis = normalizeVec3(direction);
   const reference = Math.abs(axis[1]) < 0.92 ? [0, 1, 0] : [1, 0, 0];
@@ -127,7 +135,7 @@ export function buildPerpendicularBasis(direction: Vector3) {
   return { u, v };
 }
 
-/** Echantillonne le bord du cone ; le dernier point ferme la boucle. */
+/** Echantillonne le bord du cone */
 export function buildFovBoundaryVectors(dishVec: Vector3, halfAngleDeg: number, segments = 96) {
   const axis = normalizeVec3(dishVec);
   const { u, v } = buildPerpendicularBasis(axis);

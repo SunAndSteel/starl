@@ -9,7 +9,6 @@ function scaleVector(vector: Vector3, radius: number) {
   return [vector[0] * radius, vector[1] * radius, vector[2] * radius];
 }
 
-/** Echantillonne un parallele du dome avec son opacite. */
 function buildElevationRing(
   elevationDeg: number,
   radius = GUIDE_RADIUS,
@@ -25,7 +24,7 @@ function buildElevationRing(
   return new Float32Array(values);
 }
 
-/** Trace un meridien entre l'horizon et le zenith. */
+
 function buildMeridian(azimuthDeg: number, radius = GUIDE_RADIUS, segments = 56, alpha = 0.1) {
   const values = [];
   for (let index = 0; index <= segments; index += 1) {
@@ -36,7 +35,7 @@ function buildMeridian(azimuthDeg: number, radius = GUIDE_RADIUS, segments = 56,
   return new Float32Array(values);
 }
 
-/** Alloue les reperes du ciel, legerement au-dessus de la sphere unitaire. */
+/** Alloue les repères du ciel, légerement au-dessus de la sphère. */
 export function createGuideGeometry(regl: REGL.Regl) {
   const guides = [
     createStaticGeometry(regl, buildElevationRing(0, GUIDE_RADIUS, 200, 0.18), 4, "line strip"),

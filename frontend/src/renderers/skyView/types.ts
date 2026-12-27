@@ -1,12 +1,13 @@
 import type REGL from "regl";
 
-/** Matrices et densite de pixels communes aux commandes de dessin. */
+/** Matrices et densité de pixels communes au rendu et à la caméra */
 export type CameraUniforms = {
   projectionMatrix: Float32Array;
   viewMatrix: Float32Array;
   pixelRatio: number;
 };
-/** Flux de sommets deja transfere sur le GPU. */
+
+/** Flux de sommets déjà transferé sur le GPU. */
 export type BufferProps = { buffer: REGL.Buffer; count: number };
 export type GroundProps = CameraUniforms & { height: number; contact: number };
 export type SolidProps = CameraUniforms & BufferProps & { color: number[]; alpha: number };
@@ -16,7 +17,7 @@ export type ObstructionProps = CameraUniforms &
 export type LineProps = LayerProps & { primitive: REGL.PrimitiveType };
 export type SatelliteProps = CameraUniforms & BufferProps;
 
-/** Scene preparee par l'application ; les tableaux contiennent des sommets entrelaces. */
+/** Données nécessaires au rendu */
 export type SceneData = {
   obstructionMap: Float32Array;
   dishVector: number[];

@@ -2,7 +2,7 @@ import type REGL from "regl";
 
 const EMPTY_FLOATS = new Float32Array(0);
 
-/** Reutilise un buffer dynamique et evite de retransmettre un tableau inchange. */
+/** Réutilise un buffer dynamique */
 export function createStream(regl: REGL.Regl, components: number) {
   let uploadedData: Float32Array | null = null;
   const buffer = regl.buffer({
@@ -14,6 +14,7 @@ export function createStream(regl: REGL.Regl, components: number) {
   return {
     props(values: Float32Array | undefined) {
       const data = values?.length ? values : EMPTY_FLOATS;
+      // Optimisation : éviter de retransmettre un tableau inchangé.
       if (data !== uploadedData) {
         buffer({ usage: "dynamic", type: "float", data });
         uploadedData = data;
@@ -29,7 +30,6 @@ export function createStream(regl: REGL.Regl, components: number) {
   };
 }
 
-/** Alloue une geometrie immuable dont le proprietaire doit liberer le buffer. */
 export function createStaticGeometry(
   regl: REGL.Regl,
   data: Float32Array,

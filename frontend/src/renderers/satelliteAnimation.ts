@@ -2,16 +2,26 @@ import { clamp, dotVec3, slerp } from "./skyMath.ts";
 import type { Vector3 } from "./skyMath.ts";
 
 /** Echantillon de trajectoire horodate en secondes UTC. */
-export type TrackPoint = { t: number; vector: Vector3; quality: number; rawQuality: number };
-type SegmentTiming = { tEntryMs: number; tExitMs: number; firstSeenSeconds: number };
+export type TrackPoint = { 
+  t: number; 
+  vector: Vector3; 
+  quality: number; 
+  rawQuality: number 
+};
 
-/** Adoucit une transition bornee entre zero et un. */
+type SegmentTiming = { 
+  tEntryMs: number; 
+  tExitMs: number; 
+  firstSeenSeconds: number 
+};
+
+/** Pour éviter que ça saute brutalement */
 function smoothFade(value: number) {
   const t = clamp(value, 0, 1);
   return t * t * (3 - 2 * t);
 }
 
-/** Calcule qualite et opacite sans prolonger la visibilite hors du cone. */
+/** Calcule qualité et opacité */
 export function satelliteAppearance(
   segment: SegmentTiming,
   sample: { vector: Vector3 },
@@ -21,10 +31,12 @@ export function satelliteAppearance(
 ) {
   const alignment = dotVec3(sample.vector, dishVector);
   const quality = clamp((alignment - cosHalf) / (1 - cosHalf), 0, 1);
-  if (alignment <= cosHalf || sample.vector[1] <= 0) return { quality, opacity: 0 };
+  if (alignment <= cosHalf || sample.vector[1] <= 0) {
+    return { quality, opacity: 0 };
+  }
+
   const entry = segment.tEntryMs / 1000;
   const exit = segment.tExitMs / 1000;
-  // Le fondu reste dans le cone, sans extrapolation d'un segment expire.
   const opacity =
     smoothFade(quality / 0.065) *
     smoothFade((nowSeconds - entry) / 1.5) *
@@ -33,7 +45,7 @@ export function satelliteAppearance(
   return { quality, opacity };
 }
 
-/** Corrige doucement l'horloge monotone avec le temps serveur, sans retour en arriere. */
+/** Corrige l'horloge monotone avec le temps serveur */
 export function createSatelliteClock(monotonicNow = () => performance.now()) {
   let time: number | null = null;
   let lastTick = monotonicNow();
@@ -41,9 +53,15 @@ export function createSatelliteClock(monotonicNow = () => performance.now()) {
   let lastSnapshot = -Infinity;
   return {
     observe(timestamp: string | undefined) {
-      if (timestamp === undefined) return;
+      if (timestamp === undefined) { 
+        return; 
+      }
+      
       const serverTime = Date.parse(timestamp);
-      if (!Number.isFinite(serverTime) || serverTime <= lastSnapshot) return;
+      if (!Number.isFinite(serverTime) || serverTime <= lastSnapshot) { 
+        return;
+      }
+
       lastSnapshot = serverTime;
       const tick = monotonicNow();
       const offset = serverTime - tick;
@@ -55,7 +73,10 @@ export function createSatelliteClock(monotonicNow = () => performance.now()) {
     },
     now() {
       const tick = monotonicNow();
-      if (time === null) return Date.now();
+      if (time === null) {
+        return Date.now();
+      }
+
       const elapsed = Math.max(0, tick - lastTick);
       const predicted = time + elapsed;
       time =
@@ -66,22 +87,35 @@ export function createSatelliteClock(monotonicNow = () => performance.now()) {
   };
 }
 
-/** Recherche les echantillons encadrants et applique SLERP, sans extrapolation. */
+/** Recherche les échantillons encadrants et applique SLERP sans extrapolation. */
 export function sampleTrack(track: ReadonlyArray<TrackPoint>, nowSeconds: number) {
-  if (!Number.isFinite(nowSeconds)) return null;
-  if (track.length < 2 || nowSeconds < track[0].t || nowSeconds > track[track.length - 1].t)
+  if (!Number.isFinite(nowSeconds)) { 
     return null;
+  }
+
+  if (track.length < 2 || nowSeconds < track[0].t || nowSeconds > track[track.length - 1].t) {
+    return null;
+  }
+  
   let low = 0;
   let high = track.length - 2;
   while (low < high) {
     const mid = Math.ceil((low + high) / 2);
-    if (track[mid].t <= nowSeconds) low = mid;
-    else high = mid - 1;
+    if (track[mid].t <= nowSeconds) {
+       low = mid;
+    } 
+    else {
+      high = mid - 1;
+    }
   }
+  
   const start = track[low];
   const end = track[low + 1];
   const dt = end.t - start.t;
-  if (!Number.isFinite(dt) || dt <= 0 || dt > 2.000001) return null;
+  if (!Number.isFinite(dt) || dt <= 0 || dt > 2.000001) {
+    return null;
+  }
+  
   const alpha = clamp((nowSeconds - start.t) / dt, 0, 1);
   return {
     vector: slerp(start.vector, end.vector, alpha),
