@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import asyncio
 import logging
 import os
 from pathlib import Path
@@ -105,7 +106,8 @@ async def reset_obstruction_map() -> JSONResponse:
 
 @app.post("/api/tle/refresh")
 async def refresh_tle() -> JSONResponse:
-    return JSONResponse(sky_service.refresh_tle())
+    result = await asyncio.to_thread(sky_service.refresh_tle)
+    return JSONResponse(result, status_code=502 if result.get("error") else 200)
 
 
 @app.post("/api/observer")

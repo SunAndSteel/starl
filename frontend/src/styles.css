@@ -622,6 +622,16 @@ canvas {
   font-weight: 700;
 }
 
+.refresh-status {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.72);
+  overflow-wrap: anywhere;
+}
+
+.refresh-status:empty { display: none; }
+
 .detail-list {
   display: grid;
   gap: 10px;

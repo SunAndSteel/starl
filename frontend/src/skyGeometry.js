@@ -1,0 +1,112 @@
+import { azelToXYZ, clamp, crossVec3, gridCellToAzEl, normalizeVec3 } from "./skyMath.js";
+
+const EMPTY = new Float32Array(0);
+
+export function buildDishModel(dish) {
+  if (!Number.isFinite(dish?.azimuth) || !Number.isFinite(dish?.elevation)) {
+    return { mesh: EMPTY, outline: EMPTY };
+  }
+  const normal = azelToXYZ(dish.azimuth, dish.elevation);
+  const azimuth = dish.azimuth * Math.PI / 180;
+  // A compass-aligned basis has no arbitrary-axis switch near the zenith.
+  const right = [Math.cos(azimuth), 0, -Math.sin(azimuth)];
+  const up = normalizeVec3(crossVec3(normal, right));
+  const mesh = [];
+  const outline = [];
+  const point = (x, y, z) => normal.map((n, i) => n * (z + 0.045) + right[i] * x + up[i] * y);
+  function triangle(a, b, c, shade) {
+    const n = normalizeVec3(crossVec3(b.map((v, i) => v - a[i]), c.map((v, i) => v - a[i])));
+    for (const p of [a, b, c]) mesh.push(...p, ...n, shade);
+  }
+  function quad(a, b, c, d, shade) {
+    triangle(a, b, c, shade);
+    triangle(a, c, d, shade);
+  }
+  function line(a, b, alpha) { outline.push(...a, alpha, ...b, alpha); }
+  function profile(width, height, radius, z) {
+    const points = [];
+    for (let corner = 0; corner < 4; corner++) {
+      const cx = (corner === 0 || corner === 3 ? 1 : -1) * (width / 2 - radius);
+      const cy = (corner < 2 ? 1 : -1) * (height / 2 - radius);
+      for (let step = 0; step <= 6; step++) {
+        const angle = (corner + step / 6) * Math.PI / 2;
+        points.push(point(cx + radius * Math.cos(angle), cy + radius * Math.sin(angle), z));
+      }
+    }
+    return points;
+  }
+  // Standard / Gen 3 proportions: 594 x 383 x 39.7 mm, with a slim rear kickstand.
+  const height = 0.30;
+  const width = height * 383 / 594;
+  const thickness = height * 39.7 / 594;
+  const front = profile(width - 0.004, height - 0.004, 0.009, thickness / 2);
+  const rim = profile(width, height, 0.011, thickness / 2 - 0.003);
+  const rear = profile(width - 0.002, height - 0.002, 0.010, -thickness / 2);
+  for (let i = 0; i < front.length; i++) {
+    const j = (i + 1) % front.length;
+    triangle(point(0, 0, thickness / 2), front[i], front[j], 0.96);
+    quad(front[i], rim[i], rim[j], front[j], 0.82);
+    quad(rim[i], rear[i], rear[j], rim[j], 0.64);
+    triangle(point(0, 0, -thickness / 2), rear[j], rear[i], 0.52);
+    line(front[i], front[j], 0.34);
+    line(rear[i], rear[j], 0.20);
+  }
+  function box(cx, cy, cz, hx, hy, hz, shade) {
+    const p = (x, y, z) => point(cx + x * hx, cy + y * hy, cz + z * hz);
+    for (const face of [
+      [[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],
+      [[1,-1,-1],[-1,-1,-1],[-1,1,-1],[1,1,-1]],
+      [[-1,-1,-1],[-1,-1,1],[-1,1,1],[-1,1,-1]],
+      [[1,-1,1],[1,-1,-1],[1,1,-1],[1,1,1]],
+      [[-1,1,1],[1,1,1],[1,1,-1],[-1,1,-1]],
+      [[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]],
+    ]) quad(...face.map(v => p(...v)), shade);
+  }
+  box(0, -0.005, -thickness / 2 - 0.002, 0.026, 0.048, 0.003, 0.38);
+  box(0, 0.035, -0.018, 0.041, 0.006, 0.007, 0.28);
+  // Two tapered struts and their cross foot, rather than the Gen 2 mast/base.
+  for (const x of [-0.037, 0.037]) {
+    const a = point(x - 0.004, 0.035, -0.022);
+    const b = point(x + 0.004, 0.035, -0.022);
+    const c = point(x + 0.004, -0.072, -0.071);
+    const d = point(x - 0.004, -0.072, -0.071);
+    const offset = normal.map(v => -v * 0.005);
+    const back = [a,b,c,d].map(p => p.map((v,i) => v + offset[i]));
+    quad(a,b,c,d,0.35);
+    quad(...back.slice().reverse(),0.35);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      quad([a,b,c,d][i],back[i],back[j],[a,b,c,d][j],0.44);
+    }
+    line(a,d,0.22);
+  }
+  box(0, -0.072, -0.073, 0.043, 0.004, 0.004, 0.32);
+  box(0, -0.045, -0.018, 0.010, 0.005, 0.004, 0.12);
+  for (let i = 0; i < 16; i++) {
+    const cable = t => point(0.012 * Math.sin(t * Math.PI), -0.05 - t * 0.12, -0.024 - t * 0.05);
+    line(cable(i / 16), cable((i + 1) / 16), 0.45);
+  }
+  return { mesh: new Float32Array(mesh), outline: new Float32Array(outline) };
+}
+
+export function buildObstructionMesh(grid, width, height, projection) {
+  if (!grid?.length || !width || !height) return EMPTY;
+  const values = [];
+  for (let y = 0; y < Math.min(height, grid.length); y++) {
+    for (let x = 0; x < Math.min(width, grid[y].length); x++) {
+      const value = grid[y][x];
+      if (!Number.isFinite(value) || value < 0) continue;
+      const corners = [[0,0],[1,0],[1,1],[0,1]].map(([u,v]) => {
+        const { azimuth, elevation } = gridCellToAzEl(x + u - 0.5, y + v - 0.5, projection);
+        return [
+          ...azelToXYZ(azimuth, elevation), u, v,
+          (x + u - projection.centerX) / projection.radius,
+          (projection.centerY - y - v) / projection.radius,
+          clamp(1 - value, 0, 1),
+        ];
+      });
+      for (const i of [0,1,2,0,2,3]) values.push(...corners[i]);
+    }
+  }
+  return new Float32Array(values);
+}

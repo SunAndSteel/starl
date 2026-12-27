@@ -10,6 +10,7 @@ from pathlib import Path
 import threading
 from typing import Deque, List, Optional, Sequence, Tuple
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 from uuid import uuid4
 
 from sgp4.api import Satrec, jday
@@ -28,7 +29,16 @@ DEFAULT_TLE_CACHE_PATH = Path(__file__).resolve().parent / "data" / "starlink_ca
 BOUNDARY_REFINEMENT_ITERATIONS = 12
 DEBUG_SUMMARY_INTERVAL_S = 5.0
 SGP4_ERROR_LOG_INTERVAL_S = 60.0
+# Sanity envelope for this Starlink-only catalogue, not an accuracy guarantee for
+# old TLEs. SGP4 can return code 0 with divergent states far from the TLE epoch.
+MAX_STARLINK_RADIUS_KM = EARTH_RADIUS_KM + 5000.0
+MAX_ORBITAL_SPEED_KM_S = 12.0
+MAX_TOPOCENTRIC_SPEED_KM_S = 15.0
 logger = logging.getLogger("starl.sky.tracker")
+
+
+class CatalogNotModified(Exception):
+    pass
 
 
 def _env_flag(name: str) -> bool:
@@ -65,6 +75,27 @@ def normalize_vector(vector: Tuple[float, float, float]) -> Tuple[float, float, 
 
 def dot_product(a: Tuple[float, float, float], b: Tuple[float, float, float]) -> float:
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def plausible_orbital_state(position, velocity) -> bool:
+    return (
+        all(math.isfinite(value) for value in (*position, *velocity))
+        and EARTH_RADIUS_KM < math.hypot(*position) < MAX_STARLINK_RADIUS_KM
+        and 0.0 < math.hypot(*velocity) < MAX_ORBITAL_SPEED_KM_S
+    )
+
+
+def continuous_samples(left, right) -> bool:
+    dt = right.timestamp - left.timestamp
+    if not 0.0 < dt <= 2.000001:
+        return False
+    # A range-scaled chord bounds actual relative motion without azimuth wrap or
+    # an inverse cosine. Reject discontinuities rather than animating across them.
+    displacement = math.hypot(*(
+        right.vector[i] * right.range_km - left.vector[i] * left.range_km
+        for i in range(3)
+    ))
+    return displacement <= MAX_TOPOCENTRIC_SPEED_KM_S * dt
 
 
 def azel_to_xyz(azimuth_deg: float, elevation_deg: float) -> Tuple[float, float, float]:
@@ -302,29 +333,45 @@ class TleTracker:
         self.cos_threshold = math.cos(math.radians(self.fov_half_angle_deg))
         self.debug_enabled = _env_flag("STARLINK_DEBUG_SKY")
         self._lock = threading.RLock()
+        self._refresh_lock = threading.Lock()
         self._satellites: List[TleSatellite] = []
         self._active_segment_ids: dict[str, str] = {}
+        self._active_segment_windows: dict[str, tuple[float, float]] = {}
         self._last_missing_signature: Optional[str] = None
         self._last_summary_log_at = 0.0
         self._last_sgp4_error_logged_at: dict[str, float] = {}
         self.last_updated_at: Optional[str] = None
         self.last_error: Optional[str] = None
+        self.last_refresh_attempt_at: Optional[str] = None
+        self.refresh_outcome: Optional[str] = None
+        self.source_message: Optional[str] = None
         self.loaded_from_cache = False
 
         self._load_cached_catalog(clear_error=False)
 
-    def refresh(self) -> dict:
-        if self._should_skip_network_refresh():
+    def refresh(self, *, force: bool = False) -> dict:
+        with self._refresh_lock:
+            return self._refresh_catalog(force=force)
+
+    def _refresh_catalog(self, *, force: bool) -> dict:
+        if not force and self._should_skip_network_refresh():
             return self.status()
 
+        with self._lock:
+            self.last_refresh_attempt_at = datetime.now(timezone.utc).isoformat()
+            self.source_message = None
         try:
             text = self._read_source(self.source)
             satellites = self._parse_catalog(text)
+            if not satellites:
+                raise ValueError("La source n'a retourne aucun TLE valide; catalogue precedent conserve.")
             with self._lock:
+                unchanged = [(s.line1, s.line2) for s in satellites] == [(s.line1, s.line2) for s in self._satellites]
                 self._satellites = satellites
                 self.last_updated_at = datetime.now(timezone.utc).isoformat()
                 self.last_error = None
                 self.loaded_from_cache = False
+                self.refresh_outcome = "unchanged" if unchanged else "updated"
             self._write_cache(text)
             if self.debug_enabled:
                 logger.info(
@@ -336,6 +383,12 @@ class TleTracker:
                     self.segment_horizon_s,
                 )
             return self.status()
+        except CatalogNotModified:
+            with self._lock:
+                self.source_message = "CelesTrak indique des donnees inchangees; prochaine mise a jour sous deux heures."
+                self.refresh_outcome = "unchanged" if self._satellites else "error"
+                self.last_error = None if self._satellites else "Aucun catalogue local; attendre la prochaine mise a jour CelesTrak."
+            return self.status()
         except Exception as exc:
             cache_updated_at = None
             with self._lock:
@@ -344,6 +397,7 @@ class TleTracker:
                 cache_updated_at = self._load_cached_catalog(clear_error=False)
             with self._lock:
                 self.last_error = str(exc)
+                self.refresh_outcome = "error"
             if cache_updated_at:
                 logger.warning(
                     "TLE refresh failed source=%s error=%s using_cached_catalog_at=%s",
@@ -357,11 +411,21 @@ class TleTracker:
 
     def status(self) -> dict:
         with self._lock:
+            newest_epoch = max((satellite.epoch for satellite in self._satellites), default=None)
+            epoch_age_days = (
+                (datetime.now(timezone.utc) - newest_epoch).total_seconds() / 86400.0
+                if newest_epoch is not None else None
+            )
             return {
                 "source": self.source,
                 "available": bool(self._satellites),
                 "satellite_count": len(self._satellites),
                 "updated_at": self.last_updated_at,
+                "refresh_attempted_at": self.last_refresh_attempt_at,
+                "refresh_outcome": self.refresh_outcome,
+                "source_message": self.source_message,
+                "newest_epoch": newest_epoch.isoformat() if newest_epoch is not None else None,
+                "newest_epoch_age_days": epoch_age_days,
                 "fov_half_angle_deg": self.fov_half_angle_deg,
                 "propagation_step_s": self.propagation_step_s,
                 "loaded_from_cache": self.loaded_from_cache,
@@ -374,7 +438,7 @@ class TleTracker:
         direction_azimuth: Optional[float],
         direction_elevation: Optional[float],
         when: Optional[datetime] = None,
-        max_results: int = 64,
+        max_results: Optional[int] = None,
     ) -> dict:
         now = (when or datetime.now(timezone.utc)).astimezone(timezone.utc)
         generated_at = now.timestamp()
@@ -401,6 +465,7 @@ class TleTracker:
         with self._lock:
             satellites = list(self._satellites)
             previous_segment_ids = dict(self._active_segment_ids)
+            previous_windows = dict(self._active_segment_windows)
 
         if not satellites:
             with self._lock:
@@ -449,7 +514,12 @@ class TleTracker:
         active_segment_ids: dict[str, str] = {}
 
         for _, _, satellite, current_sample, sample_cache in candidates[:max_results]:
-            segment_id = previous_segment_ids.get(satellite.norad_id, str(uuid4()))
+            window = previous_windows.get(satellite.norad_id)
+            segment_id = (
+                previous_segment_ids.get(satellite.norad_id)
+                if window and window[0] <= generated_at <= window[1]
+                else None
+            ) or str(uuid4())
             segment = self._build_segment(
                 satellite=satellite,
                 segment_id=segment_id,
@@ -484,6 +554,10 @@ class TleTracker:
 
         with self._lock:
             self._active_segment_ids = active_segment_ids
+            self._active_segment_windows = {
+                segment["sat_id"]: (segment["t_entry"], segment["t_exit"])
+                for segment in segments
+            }
         self._last_missing_signature = None
         self._log_summary(
             generated_at=generated_at,
@@ -574,10 +648,19 @@ class TleTracker:
                 headers={
                     "User-Agent": "Mozilla/5.0 (compatible; StarlinkMonitor/1.0; +https://celestrak.org/)",
                     "Accept": "text/plain, */*",
+                    "Cache-Control": "no-cache",
                 },
             )
-            with urlopen(request, timeout=self.timeout_s) as response:
-                return response.read().decode("utf-8")
+            try:
+                with urlopen(request, timeout=self.timeout_s) as response:
+                    return response.read().decode("utf-8")
+            except HTTPError as exc:
+                # CelesTrak uses 403 for this specific unchanged-data response.
+                # All other authorization/rate-limit failures remain errors.
+                body = exc.read(2048).decode("utf-8", errors="replace")
+                if exc.code == 403 and body.startswith("GP data has not updated since your last successful"):
+                    raise CatalogNotModified from exc
+                raise
 
         with open(source, "r", encoding="utf-8") as handle:
             return handle.read()
@@ -691,7 +774,7 @@ class TleTracker:
             when.minute,
             second,
         )
-        error_code, position_teme_km, _ = satellite.satrec.sgp4(jd, fraction)
+        error_code, position_teme_km, velocity_teme_km_s = satellite.satrec.sgp4(jd, fraction)
         if error_code != 0:
             if self.debug_enabled:
                 last_logged_at = self._last_sgp4_error_logged_at.get(satellite.norad_id, 0.0)
@@ -706,12 +789,15 @@ class TleTracker:
             cache[cache_key] = None
             return None
 
+        if not plausible_orbital_state(position_teme_km, velocity_teme_km_s):
+            cache[cache_key] = None
+            return None
+
         gst = _greenwich_sidereal_time_rad(when)
         sat_ecef = _teme_to_ecef(position_teme_km, gst)
         azimuth, elevation, range_km = _az_el_range(sat_ecef, observer_ecef, observer)
         sat_vec = azel_to_xyz(azimuth, elevation)
         raw_alignment = clamp(dot_product(sat_vec, dish_vec), -1.0, 1.0)
-        quality = clamp(raw_alignment, 0.0, 1.0)
         beam_quality = clamp(
             (raw_alignment - self.cos_threshold) / max(1.0 - self.cos_threshold, 1e-9),
             0.0,
@@ -724,7 +810,7 @@ class TleTracker:
             range_km=range_km,
             vector=sat_vec,
             raw_alignment=raw_alignment,
-            quality=quality,
+            quality=beam_quality,
             beam_quality=beam_quality,
             inside_fov=elevation > 0.0 and raw_alignment > self.cos_threshold,
         )
@@ -775,8 +861,20 @@ class TleTracker:
         current_sample: SatelliteSample,
         sample_cache: dict[float, Optional[SatelliteSample]],
     ) -> Optional[dict]:
-        inside_samples: list[SatelliteSample] = [current_sample]
         step_seconds = self.propagation_step_s
+        # UTC-aligned samples keep the same SLERP arc across successive snapshots.
+        # Do not shift the entire trajectory by each collector's scheduling jitter.
+        anchor = current_sample
+        aligned_time = math.floor(now_ts / step_seconds) * step_seconds
+        for timestamp in (aligned_time, aligned_time + step_seconds):
+            sample = self._sample_satellite(
+                satellite, timestamp, observer, observer_ecef, dish_vec, sample_cache,
+            )
+            if sample is not None and sample.inside_fov:
+                anchor = sample
+                break
+        now_ts = anchor.timestamp
+        inside_samples: list[SatelliteSample] = [anchor]
         horizon_seconds = self.segment_horizon_s
         previous_outside: Optional[SatelliteSample] = None
         next_outside: Optional[SatelliteSample] = None
@@ -867,27 +965,30 @@ class TleTracker:
             if self.debug_enabled:
                 logger.warning("Discarded segment sat_id=%s reason=track_point_outside_fov", satellite.norad_id)
             return None
+        if any(not continuous_samples(left, right)
+               for left, right in zip(deduped_samples, deduped_samples[1:])):
+            return None
 
         return {
             "segment_id": segment_id,
             "sat_id": satellite.norad_id,
             "name": satellite.name,
-            "t_entry": round(entry_sample.timestamp, 6),
-            "t_exit": round(exit_sample.timestamp, 6),
-            "entry_az": round(entry_sample.azimuth, 6),
-            "entry_el": round(entry_sample.elevation, 6),
-            "exit_az": round(exit_sample.azimuth, 6),
-            "exit_el": round(exit_sample.elevation, 6),
+            "t_entry": entry_sample.timestamp,
+            "t_exit": exit_sample.timestamp,
+            "entry_az": entry_sample.azimuth,
+            "entry_el": entry_sample.elevation,
+            "exit_az": exit_sample.azimuth,
+            "exit_el": exit_sample.elevation,
             "track": [
-                [round(sample.timestamp, 6), round(sample.azimuth, 6), round(sample.elevation, 6)]
+                [sample.timestamp, sample.azimuth, sample.elevation]
                 for sample in deduped_samples
             ],
             "quality_track": [
-                [round(sample.timestamp, 6), round(sample.quality, 6)]
+                [sample.timestamp, round(sample.quality, 6)]
                 for sample in deduped_samples
             ],
             "beam_quality_track": [
-                [round(sample.timestamp, 6), round(sample.beam_quality, 6)]
+                [sample.timestamp, round(sample.beam_quality, 6)]
                 for sample in deduped_samples
             ],
             "current_quality": round(current_sample.quality, 6),

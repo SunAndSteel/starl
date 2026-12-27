@@ -257,7 +257,10 @@ class MonitorService:
         }
 
     def refresh_tle(self) -> dict:
-        status = self.tle_tracker.refresh()
+        status = self.tle_tracker.refresh(force=True)
+        if not status.get("error"):
+            with self.lock:
+                self.last_live_sat_compute = 0.0
         if self.debug_enabled:
             logger.info(
                 "Requested TLE refresh available=%s satellite_count=%s error=%s",
@@ -349,7 +352,7 @@ class MonitorService:
                     observer,
                     direction_azimuth=dish_azimuth,
                     direction_elevation=dish_elevation,
-                    when=now,
+                    when=datetime.now(timezone.utc),
                 )
                 with self.lock:
                     self.live_satellites = satellite_state["live_satellites"]

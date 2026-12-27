@@ -7,13 +7,13 @@ import {
 
 const FULL_TURN = Math.PI * 2;
 const DEFAULT_OPTIONS = {
-  radius: 2.45,
-  theta: 0.0,
-  phi: Math.PI - 0.34,
+  radius: 2.9,
+  theta: 0.55,
+  phi: 0.96,
   minRadius: 1.35,
   maxRadius: 5.5,
   minPhi: 0.01,
-  maxPhi: Math.PI - 0.01,
+  maxPhi: Math.PI / 2 - 0.035,
   rotateSpeed: 0.0055,
   zoomSpeed: 0.0012,
   damping: 0.16,
@@ -79,6 +79,7 @@ function buildLookAtMatrix(eye, target, up) {
 }
 
 export function createOrbitCamera(canvas, options = {}) {
+  let lastTick = null;
   const settings = { ...DEFAULT_OPTIONS, ...options };
   const defaults = {
     theta: wrapAngle(settings.theta),
@@ -174,8 +175,11 @@ export function createOrbitCamera(canvas, options = {}) {
   canvas.addEventListener("wheel", onWheel, { passive: false });
 
   return {
-    tick() {
-      const step = state.dragging ? settings.dragDamping : settings.damping;
+    tick(now = performance.now()) {
+      const elapsed = lastTick === null ? 1000 / 60 : Math.max(0, now - lastTick);
+      lastTick = now;
+      const damping = state.dragging ? settings.dragDamping : settings.damping;
+      const step = 1 - Math.pow(1 - damping, elapsed / (1000 / 60));
       let changed = state.dirty;
 
       const nextTheta = lerpAngle(state.theta, state.targetTheta, step);
@@ -208,6 +212,8 @@ export function createOrbitCamera(canvas, options = {}) {
     },
 
     getMatrices(aspect) {
+      // Preserve the horizontal field on portrait screens instead of cropping the sky.
+      const fovY = 2 * Math.atan(Math.tan(settings.fovY * 0.5) / Math.min(1, Math.max(aspect, 1e-6)));
       const position = sphericalToCartesian(state.radius, state.theta, state.phi);
       const forward = normalizeVec3([-position[0], -position[1], -position[2]]);
       const up = Math.abs(dotVec3(forward, [0, 1, 0])) > 0.985 ? [0, 0, 1] : [0, 1, 0];
@@ -217,7 +223,7 @@ export function createOrbitCamera(canvas, options = {}) {
         theta: state.theta,
         phi: state.phi,
         radius: state.radius,
-        projectionMatrix: buildPerspectiveMatrix(settings.fovY, aspect, settings.near, settings.far),
+        projectionMatrix: buildPerspectiveMatrix(fovY, aspect, settings.near, settings.far),
         viewMatrix: buildLookAtMatrix(position, [0, 0, 0], up),
       };
     },

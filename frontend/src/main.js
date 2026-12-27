@@ -2,15 +2,13 @@ import "./styles.css";
 
 import { createSkyRenderer } from "./renderers/skyView.js";
 import { createSocketClient } from "./socket.js";
+import { buildDishModel, buildObstructionMesh } from "./skyGeometry.js";
+import { createSatelliteClock, sampleTrack, satelliteAppearance } from "./satelliteAnimation.js";
 import {
   azelToXYZ,
-  buildPerpendicularBasis,
   buildFovBoundaryVectors,
   clamp,
-  gridCellToAzEl,
-  normalizeVec3,
   normalizeProjection,
-  slerp,
   xyzToAzEl,
 } from "./skyMath.js";
 
@@ -20,6 +18,7 @@ const skyStatus = document.getElementById("sky-status");
 const skyClusters = document.getElementById("sky-clusters");
 const exportButton = document.getElementById("export-button");
 const tleRefreshButton = document.getElementById("tle-refresh-button");
+const tleRefreshStatus = document.getElementById("tle-refresh-status");
 const skyCameraResetButton = document.getElementById("sky-camera-reset");
 const observerLatitudeInput = document.getElementById("observer-latitude");
 const observerLongitudeInput = document.getElementById("observer-longitude");
@@ -32,14 +31,15 @@ const skyCardinals = {
   E: document.getElementById("sky-cardinal-e"),
   O: document.getElementById("sky-cardinal-o"),
 };
-const MAX_RENDERED_SATELLITES = 100;
-const SEGMENT_RETENTION_MS = 1200;
+const satelliteClock = createSatelliteClock();
+let cachedSkyScene = null;
+let cachedSkySceneKey = null;
 const EMPTY_FLOAT32 = new Float32Array(0);
 const SKY_WORLD_RADIUS = 1.0;
 const GRID_LAYER_RADII = {
-  obstruction: SKY_WORLD_RADIUS + 0.03,
-  fov: SKY_WORLD_RADIUS + 0.036,
-  satellites: SKY_WORLD_RADIUS + 0.058,
+  obstruction: SKY_WORLD_RADIUS,
+  fov: SKY_WORLD_RADIUS,
+  satellites: SKY_WORLD_RADIUS,
 };
 const DISH_AXIS_RADIUS = SKY_WORLD_RADIUS + 0.18;
 let skyRenderer = null;
@@ -63,6 +63,7 @@ const state = {
   skyRendererSupportsWebgl,
   skyRenderError: initialSkyRenderError,
   satelliteSegments: new Map(),
+  satelliteGeneration: null,
 };
 
 const statusGrid = document.getElementById("status-grid");
@@ -196,10 +197,6 @@ function formatObserverSource(source) {
   );
 }
 
-function lerp(start, end, alpha) {
-  return start + (end - start) * alpha;
-}
-
 function scaleVector(vector, radius) {
   return [
     vector[0] * radius,
@@ -269,216 +266,6 @@ function updateSkyCardinals(cameraState) {
   });
 }
 
-function addVectors(...vectors) {
-  const result = [0, 0, 0];
-  vectors.forEach((vector) => {
-    if (!vector) {
-      return;
-    }
-    result[0] += vector[0];
-    result[1] += vector[1];
-    result[2] += vector[2];
-  });
-  return result;
-}
-
-function addTriangle(values, a, b, c) {
-  values.push(
-    a[0], a[1], a[2],
-    b[0], b[1], b[2],
-    c[0], c[1], c[2],
-  );
-}
-
-function addQuad(values, a, b, c, d) {
-  addTriangle(values, a, b, c);
-  addTriangle(values, a, c, d);
-}
-
-function addLineSegment(values, start, end, alpha) {
-  values.push(
-    start[0], start[1], start[2], alpha,
-    end[0], end[1], end[2], alpha,
-  );
-}
-
-function orientedPoint(center, axisX, axisY, axisZ, offsetX, offsetY, offsetZ) {
-  return [
-    center[0] + (axisX[0] * offsetX) + (axisY[0] * offsetY) + (axisZ[0] * offsetZ),
-    center[1] + (axisX[1] * offsetX) + (axisY[1] * offsetY) + (axisZ[1] * offsetZ),
-    center[2] + (axisX[2] * offsetX) + (axisY[2] * offsetY) + (axisZ[2] * offsetZ),
-  ];
-}
-
-function appendBoxGeometry(triangles, outline, center, axisX, axisY, axisZ, halfX, halfY, halfZ, outlineAlpha = 0.38) {
-  const corners = {
-    lbf: orientedPoint(center, axisX, axisY, axisZ, -halfX, -halfY, halfZ),
-    rbf: orientedPoint(center, axisX, axisY, axisZ, halfX, -halfY, halfZ),
-    rtf: orientedPoint(center, axisX, axisY, axisZ, halfX, halfY, halfZ),
-    ltf: orientedPoint(center, axisX, axisY, axisZ, -halfX, halfY, halfZ),
-    lbb: orientedPoint(center, axisX, axisY, axisZ, -halfX, -halfY, -halfZ),
-    rbb: orientedPoint(center, axisX, axisY, axisZ, halfX, -halfY, -halfZ),
-    rtb: orientedPoint(center, axisX, axisY, axisZ, halfX, halfY, -halfZ),
-    ltb: orientedPoint(center, axisX, axisY, axisZ, -halfX, halfY, -halfZ),
-  };
-
-  addQuad(triangles, corners.lbf, corners.rbf, corners.rtf, corners.ltf);
-  addQuad(triangles, corners.rbb, corners.lbb, corners.ltb, corners.rtb);
-  addQuad(triangles, corners.lbb, corners.lbf, corners.ltf, corners.ltb);
-  addQuad(triangles, corners.rbf, corners.rbb, corners.rtb, corners.rtf);
-  addQuad(triangles, corners.ltf, corners.rtf, corners.rtb, corners.ltb);
-  addQuad(triangles, corners.lbb, corners.rbb, corners.rbf, corners.lbf);
-
-  addLineSegment(outline, corners.lbf, corners.rbf, outlineAlpha);
-  addLineSegment(outline, corners.rbf, corners.rtf, outlineAlpha);
-  addLineSegment(outline, corners.rtf, corners.ltf, outlineAlpha);
-  addLineSegment(outline, corners.ltf, corners.lbf, outlineAlpha);
-  addLineSegment(outline, corners.lbb, corners.rbb, outlineAlpha);
-  addLineSegment(outline, corners.rbb, corners.rtb, outlineAlpha);
-  addLineSegment(outline, corners.rtb, corners.ltb, outlineAlpha);
-  addLineSegment(outline, corners.ltb, corners.lbb, outlineAlpha);
-  addLineSegment(outline, corners.lbf, corners.lbb, outlineAlpha);
-  addLineSegment(outline, corners.rbf, corners.rbb, outlineAlpha);
-  addLineSegment(outline, corners.rtf, corners.rtb, outlineAlpha);
-  addLineSegment(outline, corners.ltf, corners.ltb, outlineAlpha);
-}
-
-function appendRoundedPanelGeometry(triangles, outline, center, right, up, normal, width, height, thickness, cornerRadius) {
-  const halfWidth = width * 0.5;
-  const halfHeight = height * 0.5;
-  const corner = Math.min(cornerRadius, halfWidth * 0.45, halfHeight * 0.45);
-  const profile = [
-    [-halfWidth + corner, -halfHeight],
-    [halfWidth - corner, -halfHeight],
-    [halfWidth, -halfHeight + corner],
-    [halfWidth, halfHeight - corner],
-    [halfWidth - corner, halfHeight],
-    [-halfWidth + corner, halfHeight],
-    [-halfWidth, halfHeight - corner],
-    [-halfWidth, -halfHeight + corner],
-  ];
-  const frontCenter = addVectors(center, scaleVector(normal, thickness * 0.5));
-  const backCenter = addVectors(center, scaleVector(normal, -thickness * 0.5));
-  const front = profile.map(([x, y]) => orientedPoint(frontCenter, right, up, normal, x, y, 0));
-  const back = profile.map(([x, y]) => orientedPoint(backCenter, right, up, normal, x, y, 0));
-
-  for (let index = 0; index < front.length; index += 1) {
-    const next = (index + 1) % front.length;
-    addTriangle(triangles, frontCenter, front[index], front[next]);
-    addTriangle(triangles, backCenter, back[next], back[index]);
-    addQuad(triangles, front[index], front[next], back[next], back[index]);
-    addLineSegment(outline, front[index], front[next], 0.46);
-    addLineSegment(outline, back[index], back[next], 0.22);
-    addLineSegment(outline, front[index], back[index], 0.18);
-  }
-}
-
-function buildDishModel(dish) {
-  if (!Number.isFinite(dish?.azimuth) || !Number.isFinite(dish?.elevation)) {
-    return { mesh: EMPTY_FLOAT32, outline: EMPTY_FLOAT32 };
-  }
-
-  const axis = normalizeVec3(azelToXYZ(dish.azimuth, dish.elevation));
-  const { u, v } = buildPerpendicularBasis(axis);
-  const worldRight = [1, 0, 0];
-  const worldUp = [0, 1, 0];
-  const worldForward = [0, 0, 1];
-  const triangles = [];
-  const outline = [];
-
-  appendBoxGeometry(
-    triangles,
-    outline,
-    [0, -0.072, 0],
-    worldRight,
-    worldUp,
-    worldForward,
-    0.014,
-    0.072,
-    0.014,
-    0.18,
-  );
-  appendBoxGeometry(
-    triangles,
-    outline,
-    [0, -0.142, 0],
-    worldRight,
-    worldUp,
-    worldForward,
-    0.068,
-    0.006,
-    0.017,
-    0.14,
-  );
-  appendBoxGeometry(
-    triangles,
-    outline,
-    [0, -0.142, 0],
-    worldForward,
-    worldUp,
-    worldRight,
-    0.052,
-    0.006,
-    0.017,
-    0.14,
-  );
-  appendBoxGeometry(
-    triangles,
-    outline,
-    [0, -0.004, 0],
-    worldRight,
-    worldUp,
-    worldForward,
-    0.019,
-    0.019,
-    0.019,
-    0.22,
-  );
-
-  const panelCenter = addVectors(scaleVector(axis, 0.096), scaleVector(v, 0.008));
-  appendRoundedPanelGeometry(triangles, outline, panelCenter, u, v, axis, 0.235, 0.152, 0.013, 0.03);
-
-  const armTarget = addVectors(panelCenter, scaleVector(axis, -0.02));
-  const armCenter = scaleVector(armTarget, 0.5);
-  const armAxis = normalizeVec3(armTarget);
-  const armBasis = buildPerpendicularBasis(armAxis);
-  appendBoxGeometry(
-    triangles,
-    outline,
-    armCenter,
-    armBasis.u,
-    armBasis.v,
-    armAxis,
-    0.012,
-    0.01,
-    Math.max(0.01, Math.hypot(armTarget[0], armTarget[1], armTarget[2]) * 0.5),
-    0.2,
-  );
-
-  return {
-    mesh: triangles.length ? new Float32Array(triangles) : EMPTY_FLOAT32,
-    outline: outline.length ? new Float32Array(outline) : EMPTY_FLOAT32,
-  };
-}
-
-function isGridCellInsideProjection(x, y, projection) {
-  const dx = ((x + 0.5) - projection.centerX) / projection.radius;
-  const dy = (projection.centerY - (y + 0.5)) / projection.radius;
-  return ((dx * dx) + (dy * dy)) <= 1;
-}
-
-function createDishFovFilter(dish) {
-  if (!Number.isFinite(dish?.azimuth) || !Number.isFinite(dish?.elevation)) {
-    return null;
-  }
-  const halfAngle = Number(dish?.fov_half_angle_deg ?? 55);
-  const cosHalf = Math.cos((halfAngle * Math.PI) / 180);
-  const dishVec = azelToXYZ(dish.azimuth, dish.elevation);
-  return (azimuth, elevation) => {
-    const sampleVec = azelToXYZ(azimuth, elevation);
-    return ((sampleVec[0] * dishVec[0]) + (sampleVec[1] * dishVec[1]) + (sampleVec[2] * dishVec[2])) > cosHalf;
-  };
-}
 
 function parseUnixTimestampMs(value) {
   const seconds = Number(value);
@@ -505,10 +292,13 @@ function parseSegmentPayload(segment, index) {
     const azimuth = Number(point?.[1]);
     const elevation = Number(point?.[2]);
     if (!Number.isFinite(timestamp) || !Number.isFinite(azimuth) || !Number.isFinite(elevation)) {
-      continue;
+      return null;
     }
     const rawQuality = Number(rawQualityEntries[pointIndex]?.[1]);
     const beamQuality = Number(beamQualityEntries[pointIndex]?.[1]);
+    if (track.length && (timestamp <= track.at(-1).t || timestamp - track.at(-1).t > 2.000001)) {
+      return null;
+    }
     track.push({
       t: timestamp,
       azimuth,
@@ -536,13 +326,13 @@ function parseSegmentPayload(segment, index) {
     tEntryMs,
     tExitMs,
     track,
-    lastSeenAt: Date.now(),
-    missingSince: null,
   };
 }
 
-function updateSatelliteSegments(snapshot, now = Date.now()) {
+function updateSatelliteSegments(snapshot) {
   const sky = snapshot?.sky || {};
+  if (Number.isFinite(sky.generated_at) && sky.generated_at === state.satelliteGeneration) return;
+  state.satelliteGeneration = sky.generated_at ?? null;
   const nextSegments = Array.isArray(sky.satellite_segments) ? sky.satellite_segments : [];
   const previousIds = new Set(state.satelliteSegments.keys());
   const updatedSegments = new Map();
@@ -554,24 +344,10 @@ function updateSatelliteSegments(snapshot, now = Date.now()) {
     }
     const previous = state.satelliteSegments.get(parsed.segmentId);
     updatedSegments.set(parsed.segmentId, {
-      ...previous,
       ...parsed,
-      lastSeenAt: now,
-      missingSince: null,
+      firstSeenSeconds: previous?.firstSeenSeconds ?? satelliteClock.now() / 1000,
     });
   });
-
-  for (const [segmentId, previous] of state.satelliteSegments.entries()) {
-    if (updatedSegments.has(segmentId)) {
-      continue;
-    }
-    if (now <= previous.tExitMs + SEGMENT_RETENTION_MS) {
-      updatedSegments.set(segmentId, {
-        ...previous,
-        missingSince: previous.missingSince ?? now,
-      });
-    }
-  }
 
   state.satelliteSegments = updatedSegments;
   if (skyDebugEnabled) {
@@ -590,75 +366,24 @@ function updateSatelliteSegments(snapshot, now = Date.now()) {
   }
 }
 
-function findTrackIndex(track, nowSeconds) {
-  if (!track?.length || track.length < 2) {
-    return -1;
-  }
-  if (nowSeconds < track[0].t || nowSeconds >= track[track.length - 1].t) {
-    return -1;
-  }
-  let low = 0;
-  let high = track.length - 2;
-  while (low <= high) {
-    const mid = Math.floor((low + high) / 2);
-    if (track[mid].t <= nowSeconds && nowSeconds < track[mid + 1].t) {
-      return mid;
-    }
-    if (nowSeconds < track[mid].t) {
-      high = mid - 1;
-    } else {
-      low = mid + 1;
-    }
-  }
-  return -1;
-}
-
-function buildLiveSatelliteFallback(liveSatellites) {
-  if (!Array.isArray(liveSatellites) || !liveSatellites.length) {
-    return [];
-  }
-  const satellites = [];
-  liveSatellites.forEach((entry, index) => {
-    const azimuth = Number(entry?.azimuth);
-    const elevation = Number(entry?.elevation);
-    if (!Number.isFinite(azimuth) || !Number.isFinite(elevation)) {
-      return;
-    }
-    const quality = Number(entry?.beam_quality ?? entry?.quality);
-    satellites.push({
-      key: String(entry?.segment_id ?? `live-${index}`),
-      satId: String(entry?.sat_id ?? `live-${index}`),
-      name: String(entry?.name ?? entry?.sat_id ?? `SAT-${index + 1}`),
-      vector: azelToXYZ(azimuth, elevation),
-      azimuth,
-      elevation,
-      quality: Number.isFinite(quality) ? clamp(quality, 0, 1) : 0.5,
-      rawQuality: Number.isFinite(quality) ? quality : 0.5,
-      opacity: 1,
-    });
-  });
-  satellites.sort((left, right) => (right.quality - left.quality) || (right.elevation - left.elevation));
-  return satellites.slice(0, MAX_RENDERED_SATELLITES);
-}
-
-function animatedLiveSatellites(now = Date.now(), liveSatellites = null) {
+function animatedLiveSatellites(now = satelliteClock.now()) {
   const satellites = [];
   const nowSeconds = now / 1000;
+  const dish = state.snapshot?.sky?.dish;
+  if (!Number.isFinite(dish?.azimuth) || !Number.isFinite(dish?.elevation)) return [];
+  const dishVector = azelToXYZ(dish.azimuth, dish.elevation);
+  const cosHalf = Math.cos((dish.fov_half_angle_deg ?? 55) * Math.PI / 180);
 
   for (const segment of state.satelliteSegments.values()) {
     if (now < segment.tEntryMs || now > segment.tExitMs) {
       continue;
     }
-    const trackIndex = findTrackIndex(segment.track, nowSeconds);
-    if (trackIndex < 0) {
-      continue;
-    }
-
-    const start = segment.track[trackIndex];
-    const end = segment.track[trackIndex + 1];
-    const alpha = clamp((nowSeconds - start.t) / Math.max(end.t - start.t, 1e-6), 0, 1);
-    const vector = slerp(start.vector, end.vector, alpha);
+    const sample = sampleTrack(segment.track, nowSeconds);
+    if (!sample) continue;
+    const { vector } = sample;
     const { azimuth, elevation } = xyzToAzEl(vector);
+    const appearance = satelliteAppearance(segment, sample, nowSeconds, dishVector, cosHalf);
+    if (appearance.opacity <= 0) continue;
 
     satellites.push({
       key: segment.segmentId,
@@ -667,73 +392,16 @@ function animatedLiveSatellites(now = Date.now(), liveSatellites = null) {
       vector,
       azimuth,
       elevation,
-      quality: lerp(start.quality, end.quality, alpha),
-      rawQuality: lerp(start.rawQuality, end.rawQuality, alpha),
-      opacity: 1,
+      quality: appearance.quality,
+      rawQuality: sample.rawQuality,
+      opacity: appearance.opacity,
     });
   }
 
   satellites.sort((left, right) => (right.quality - left.quality) || (right.elevation - left.elevation));
-  const interpolated = satellites.slice(0, MAX_RENDERED_SATELLITES);
-  if (interpolated.length) {
-    return interpolated;
-  }
-  return buildLiveSatelliteFallback(liveSatellites);
+  return satellites;
 }
 
-function satelliteAnimationActive(now = Date.now()) {
-  if (!layerInputs.live.checked) {
-    return false;
-  }
-
-  for (const segment of state.satelliteSegments.values()) {
-    if (segment.track?.length >= 2 && now >= segment.tEntryMs && now <= segment.tExitMs) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-function buildObstructionMapLayer(grid, width, height, projection, radius, size, inFov = null) {
-  if (!grid?.length || !width || !height) {
-    return EMPTY_FLOAT32;
-  }
-
-  const values = [];
-  for (let y = 0; y < Math.min(height, grid.length); y += 1) {
-    const row = grid[y];
-    for (let x = 0; x < Math.min(width, row.length); x += 1) {
-      if (!isGridCellInsideProjection(x, y, projection)) {
-        continue;
-      }
-      const value = Number(row[x]);
-      if (!Number.isFinite(value) || value < 0) {
-        continue;
-      }
-      const { azimuth, elevation } = gridCellToAzEl(x, y, projection);
-      if (inFov && !inFov(azimuth, elevation)) {
-        continue;
-      }
-      const obstruction = clamp(1 - value, 0, 1);
-      const greenBlue = 1 - (obstruction * 0.94);
-      const alpha = 0.24 + (obstruction * 0.56);
-      const point = scaleVector(azelToXYZ(azimuth, elevation), radius);
-      values.push(
-        point[0],
-        point[1],
-        point[2],
-        size,
-        1,
-        greenBlue,
-        greenBlue,
-        clamp(alpha, 0.24, 0.8),
-      );
-    }
-  }
-
-  return values.length ? new Float32Array(values) : EMPTY_FLOAT32;
-}
 
 function buildSatellitePointLayer(satellites, radius) {
   if (!satellites?.length) {
@@ -746,7 +414,7 @@ function buildSatellitePointLayer(satellites, radius) {
       point[0],
       point[1],
       point[2],
-      14,
+      10,
       clamp(satellite.quality, 0, 1),
       clamp(satellite.opacity, 0, 1),
     );
@@ -791,7 +459,7 @@ function buildFovSpokeLayer(dish) {
   const boundaryVectors = buildFovBoundaryVectors(
     azelToXYZ(dish.azimuth, dish.elevation),
     halfAngle,
-    24,
+    8,
   );
   const values = [];
   boundaryVectors.forEach((vector, index) => {
@@ -800,14 +468,21 @@ function buildFovSpokeLayer(dish) {
     }
     const point = scaleVector(vector, GRID_LAYER_RADII.fov);
     values.push(
-      0, 0, 0, 0.08,
-      point[0], point[1], point[2], 0.24,
+      0, 0, 0, 0.015,
+      point[0], point[1], point[2], 0.07,
     );
   });
   return values.length ? new Float32Array(values) : EMPTY_FLOAT32;
 }
 
 function buildSkyScene(snapshot, projection, active, now) {
+  const cacheKey = `${active.mask}|${active.dish}`;
+  if (cachedSkyScene && cachedSkySceneKey === cacheKey && cachedSkyScene.snapshot === snapshot) {
+    return {
+      ...cachedSkyScene.scene,
+      satellites: buildSatellitePointLayer(active.live ? animatedLiveSatellites(now) : [], GRID_LAYER_RADII.satellites),
+    };
+  }
   const sky = snapshot?.sky || {};
   const dimensions = sky.dimensions || { width: 0, height: 0 };
   const width = dimensions.width || 0;
@@ -815,28 +490,25 @@ function buildSkyScene(snapshot, projection, active, now) {
   const layers = sky.layers || {};
   const dish = sky.dish || {};
   const obstructionGrid = layers.average?.length ? layers.average : layers.current;
-  const cellRadius = width && height ? clamp(920 / Math.max(width, height), 2.8, 8.2) : 5.2;
-  const inDishFov = createDishFovFilter(dish);
   const satellites = active.live ? animatedLiveSatellites(now) : [];
   const dishModel = active.dish ? buildDishModel(dish) : { mesh: EMPTY_FLOAT32, outline: EMPTY_FLOAT32 };
 
-  return {
+  const scene = {
     obstructionMap: active.mask
-      ? buildObstructionMapLayer(
+      ? buildObstructionMesh(
         obstructionGrid,
         width,
         height,
         projection,
-        GRID_LAYER_RADII.obstruction,
-        cellRadius,
-        inDishFov,
       )
       : EMPTY_FLOAT32,
+    dishVector: azelToXYZ(dish.azimuth ?? 0, dish.elevation ?? 90),
+    cosHalf: Math.cos((dish.fov_half_angle_deg ?? 55) * Math.PI / 180),
     solidLayers: [
       {
         points: dishModel.mesh,
         color: [1, 1, 1],
-        alpha: 0.82,
+        alpha: 1,
       },
     ],
     layers: [],
@@ -864,6 +536,9 @@ function buildSkyScene(snapshot, projection, active, now) {
       },
     ],
   };
+  cachedSkySceneKey = cacheKey;
+  cachedSkyScene = { snapshot, scene };
+  return scene;
 }
 
 function logSkySummary(snapshot, projection, active, animatedSatellites, useSkyWebgl, now) {
@@ -919,7 +594,7 @@ function observerDisplayValue(value) {
   return Number.isFinite(Number(value)) ? String(value) : "";
 }
 
-function renderSkyView(snapshot, now = Date.now()) {
+function renderSkyView(snapshot, now = satelliteClock.now(), updateUi = true) {
   const sky = snapshot?.sky || {};
   const dimensions = sky.dimensions || { width: 0, height: 0 };
   const width = dimensions.width || 0;
@@ -938,7 +613,7 @@ function renderSkyView(snapshot, now = Date.now()) {
     dish: layerInputs.dish.checked,
   };
 
-  const animatedSatellites = active.live ? animatedLiveSatellites(now, liveSatellites) : [];
+  const animatedSatellites = updateUi && active.live ? animatedLiveSatellites(now) : [];
 
   skyCanvas.style.display = useSkyWebgl ? "block" : "none";
   if (useSkyWebgl) {
@@ -957,6 +632,7 @@ function renderSkyView(snapshot, now = Date.now()) {
     ? `Rotation ${(cameraState.theta * 180 / Math.PI).toFixed(0)}°, inclinaison ${(cameraState.phi * 180 / Math.PI).toFixed(0)}°, distance ${cameraState.radius.toFixed(2)}`
     : "Glisse pour tourner, molette pour zoomer";
   updateSkyCardinals(cameraState);
+  if (!updateUi && !state.skyRenderError) return;
 
   const obstructed = stats.obstructed_cells || 0;
   const coverage = Number.isFinite(stats.coverage) ? `${(stats.coverage * 100).toFixed(1)}% du ciel obstrue` : "Pas de stats d'obstruction";
@@ -982,6 +658,7 @@ function renderSkyView(snapshot, now = Date.now()) {
   `;
   skyClusters.innerHTML = `
     <strong>Satellites</strong> ${observer ? (tle.available ? `${tle.active_segment_count || tle.visible_count || animatedSatellites.length || liveSatellites.length} dans le faisceau / ${tle.satellite_count} catalogues` : escapeHtml(tle.error || "catalogue indisponible")) : "definis la position de l'observateur pour activer les satellites en direct"}<br>
+    ${tle.newest_epoch_age_days > 7 ? `<strong>TLE anciens</strong> Le plus recent date de ${Math.floor(tle.newest_epoch_age_days)} jours. Positions incertaines.<br>` : ""}
     <strong>Traces</strong> ${(sky.passive_tracking?.total_events || 0)} evenements passifs
   `;
   logSkySummary(snapshot, projection, active, animatedSatellites, !!useSkyWebgl, now);
@@ -1023,7 +700,8 @@ async function postJson(url, payload = null) {
     body: payload ? JSON.stringify(payload) : undefined,
   });
   if (!response.ok) {
-    throw new Error(`${url} failed with ${response.status}`);
+    const result = await response.json().catch(() => null);
+    throw new Error(result?.error || `${url} failed with ${response.status}`);
   }
   return response.json();
 }
@@ -1052,20 +730,25 @@ exportButton.addEventListener("click", async () => {
 tleRefreshButton.addEventListener("click", async () => {
   try {
     tleRefreshButton.disabled = true;
+    tleRefreshButton.setAttribute("aria-busy", "true");
+    tleRefreshStatus.textContent = "Telechargement du catalogue...";
     const result = await postJson("/api/tle/refresh");
-    updateConnectionUi("open", result.error ? `Erreur de rafraichissement TLE : ${result.error}` : `Rafraichissement TLE termine : ${result.satellite_count || 0} satellites.`);
+    if (result.error) throw new Error(result.error);
+    const epoch = result.newest_epoch ? new Date(result.newest_epoch).toLocaleString("fr-BE") : "inconnue";
+    tleRefreshStatus.textContent = `${result.refresh_outcome === "unchanged" ? "Catalogue inchange" : "Catalogue actualise"} : ${result.satellite_count} satellites. Derniere epoque : ${epoch}.${result.source_message ? ` ${result.source_message}` : ""}${result.newest_epoch_age_days > 7 ? " Attention : le catalogue local reste ancien." : ""}`;
   } catch (error) {
     console.error(error);
-    updateConnectionUi("reconnecting", error?.message || "Echec du rafraichissement TLE.");
+    tleRefreshStatus.textContent = `Echec : ${error?.message || "source indisponible"}. Catalogue precedent conserve.`;
   } finally {
     tleRefreshButton.disabled = false;
+    tleRefreshButton.removeAttribute("aria-busy");
   }
 });
 
 skyCameraResetButton?.addEventListener("click", () => {
   skyRenderer?.resetCamera?.();
   if (state.snapshot) {
-    renderSkyView(state.snapshot, Date.now());
+    renderSkyView(state.snapshot);
   }
 });
 
@@ -1107,12 +790,13 @@ const socket = createSocketClient({
     );
   },
   onMessage(snapshot) {
-    const now = Date.now();
+    satelliteClock.observe(snapshot?.sky?.timestamp);
+    const now = satelliteClock.now();
     state.snapshot = snapshot;
     if (snapshot?.sky?.observer?.source !== "manual") {
       state.manualObserverDraft = null;
     }
-    updateSatelliteSegments(snapshot, now);
+    updateSatelliteSegments(snapshot);
     renderSidebar(snapshot);
     renderSkyView(snapshot, now);
     updateConnectionUi("open", snapshot.meta?.worker_error || `${snapshot.meta?.sample_count || 0} echantillons tamponnes en direct.`);
@@ -1121,21 +805,21 @@ const socket = createSocketClient({
 
 window.addEventListener("resize", () => {
   if (state.snapshot) {
-    renderSkyView(state.snapshot, Date.now());
+    renderSkyView(state.snapshot);
   }
 });
 
 socket.start();
 
 function frame() {
-  const now = Date.now();
+  const now = satelliteClock.now();
   const cameraChanged = !!skyRenderer?.tick?.();
   const animateSky = !!state.snapshot && (
-    satelliteAnimationActive(now)
+    layerInputs.live.checked
     || cameraChanged
   );
   if (animateSky) {
-    renderSkyView(state.snapshot, now);
+    renderSkyView(state.snapshot, now, false);
   }
   window.requestAnimationFrame(frame);
 }
