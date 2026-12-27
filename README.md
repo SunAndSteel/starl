@@ -36,9 +36,12 @@ bun --cwd frontend --bun run dev
 
 ## Structure
 
-- `backend/` : API FastAPI
+- `backend/app/` : API FastAPI, collecte et analyse de la télémétrie
+- `backend/app/sky/` : moniteur, configuration, projections et obstructions
+- `backend/app/tracking/` : modèles, géométrie, catalogue TLE et suivi passif/orbital
+- `backend/app/exports/` : rendu, dessin et encodage PNG
+- `backend/app/storage.py` : persistance JSON
 - `frontend/` : interface et rendu WebGL
-- `monitor_service.py` et `satellite_tracking.py` : obstructions et suivi orbital.
 - `data/` : données LTE
 
 ---

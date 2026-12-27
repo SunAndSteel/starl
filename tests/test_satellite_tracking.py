@@ -2,18 +2,21 @@ import math
 import io
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from types import SimpleNamespace
 from uuid import UUID
 from urllib.error import HTTPError
 
-from satellite_tracking import (
-    ObserverLocation, TleTracker, azel_to_xyz, dot_product,
+from backend.app.tracking.catalog import CatalogNotModified, parse_catalog, read_catalog_source
+from backend.app.tracking.geometry import (
+    azel_to_xyz, dot_product,
     _geodetic_to_ecef, _greenwich_sidereal_time_rad, _teme_to_ecef,
     plausible_orbital_state, continuous_samples,
-    CatalogNotModified,
 )
+from backend.app.tracking.models import ObserverLocation
+from backend.app.tracking.tle import TleTracker
 
 
 TLE = """STARLINK-1008
@@ -25,7 +28,7 @@ TLE = """STARLINK-1008
 class TrackingTests(unittest.TestCase):
     def setUp(self):
         self.tracker = TleTracker("unused", cache_path=Path("/nonexistent/starl-test.tle"))
-        self.sat = self.tracker._parse_catalog(TLE)[0]
+        self.sat = parse_catalog(TLE)[0]
         self.tracker._satellites = [self.sat]
         self.when = self.sat.epoch
         _, position, _ = self.sat.satrec.sgp4(self.sat.satrec.jdsatepoch, self.sat.satrec.jdsatepochF)
@@ -84,7 +87,7 @@ class TrackingTests(unittest.TestCase):
 
     def test_force_refresh_bypasses_automatic_cooldown(self):
         self.tracker.last_updated_at = datetime.now(timezone.utc).isoformat()
-        with patch.object(self.tracker, "_read_source", return_value=TLE) as read, \
+        with patch("backend.app.tracking.tle.read_catalog_source", return_value=TLE) as read, \
              patch.object(self.tracker, "_write_cache") as write:
             self.tracker.refresh()
             read.assert_not_called()
@@ -96,7 +99,7 @@ class TrackingTests(unittest.TestCase):
 
     def test_bad_refresh_preserves_catalog_and_cache(self):
         for reply in ("", "<html>Service unavailable</html>"):
-            with patch.object(self.tracker, "_read_source", return_value=reply), \
+            with patch("backend.app.tracking.tle.read_catalog_source", return_value=reply), \
                  patch.object(self.tracker, "_write_cache") as write:
                 result = self.tracker.refresh(force=True)
                 self.assertEqual(result["refresh_outcome"], "error")
@@ -128,18 +131,32 @@ class TrackingTests(unittest.TestCase):
             (b"Rate limit exceeded", HTTPError),
         ]:
             error = HTTPError(source, 403, "Forbidden", {}, io.BytesIO(body))
-            with patch("satellite_tracking.urlopen", side_effect=error):
+            with patch("backend.app.tracking.catalog.urlopen", side_effect=error):
                 with self.assertRaises(expected):
-                    self.tracker._read_source(source)
+                    read_catalog_source(source, timeout_s=10.0)
 
     def test_provider_unchanged_keeps_cache_and_reports_success(self):
-        with patch.object(self.tracker, "_read_source", side_effect=CatalogNotModified), \
+        with patch("backend.app.tracking.tle.read_catalog_source", side_effect=CatalogNotModified), \
              patch.object(self.tracker, "_write_cache") as write:
             result = self.tracker.refresh(force=True)
             self.assertEqual(result["refresh_outcome"], "unchanged")
             self.assertIsNone(result["error"])
             self.assertEqual(self.tracker._satellites, [self.sat])
             write.assert_not_called()
+
+    def test_local_catalog_refresh_is_cached_and_restored(self):
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "source.tle"
+            cache = Path(directory) / "cache" / "catalog.tle"
+            source.write_text(TLE, encoding="utf-8")
+            self.assertEqual(read_catalog_source(str(source), timeout_s=10.0), TLE)
+            tracker = TleTracker(str(source), cache_path=cache)
+            self.assertEqual(tracker.refresh(force=True)["refresh_outcome"], "updated")
+            self.assertEqual(cache.read_text(encoding="utf-8"), TLE)
+            restored = TleTracker(str(source), cache_path=cache)
+            self.assertTrue(restored.status()["loaded_from_cache"])
+            self.assertEqual(restored.status()["satellite_count"], 1)
+            self.assertEqual(restored._satellites[0].norad_id, self.sat.norad_id)
 
 
 if __name__ == "__main__":

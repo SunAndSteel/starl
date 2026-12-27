@@ -1,14 +1,11 @@
 from __future__ import annotations
 
 import math
-import struct
-import zlib
 from typing import Optional, Sequence, Tuple
 
-from obstruction_analysis import grid_to_sky
-
-
-RGB = Tuple[int, int, int]
+from ..sky.projection import grid_to_sky
+from .drawing import RGB, _draw_circle_outline, _draw_cross, _draw_line, _draw_square
+from .png import _encode_png
 
 
 def render_export_png(
@@ -253,121 +250,6 @@ def _signal_color(value: float) -> RGB:
     green = int(value * 215 + 30)
     blue = int(52 + value * 35)
     return red, green, blue
-
-
-def _draw_square(
-    pixels: bytearray,
-    width: int,
-    height: int,
-    cx: float,
-    cy: float,
-    radius: int,
-    color: RGB,
-    alpha: float,
-) -> None:
-    center_x = int(round(cx))
-    center_y = int(round(cy))
-    for y in range(max(0, center_y - radius), min(height, center_y + radius + 1)):
-        for x in range(max(0, center_x - radius), min(width, center_x + radius + 1)):
-            _blend_pixel(pixels, width, x, y, color, alpha)
-
-
-def _draw_cross(
-    pixels: bytearray,
-    width: int,
-    height: int,
-    cx: float,
-    cy: float,
-    size: int,
-    color: RGB,
-) -> None:
-    center_x = int(round(cx))
-    center_y = int(round(cy))
-    for offset in range(-size, size + 1):
-        x = center_x + offset
-        y = center_y + offset
-        if 0 <= x < width and 0 <= center_y < height:
-            _blend_pixel(pixels, width, x, center_y, color, 0.95)
-        if 0 <= center_x < width and 0 <= center_y + offset < height:
-            _blend_pixel(pixels, width, center_x, center_y + offset, color, 0.95)
-
-
-def _draw_line(
-    pixels: bytearray,
-    width: int,
-    height: int,
-    x0: float,
-    y0: float,
-    x1: float,
-    y1: float,
-    color: RGB,
-) -> None:
-    dx = int(round(abs(x1 - x0)))
-    dy = int(round(abs(y1 - y0)))
-    steps = max(dx, dy, 1)
-    for step in range(steps + 1):
-        t = step / steps
-        x = int(round(x0 + (x1 - x0) * t))
-        y = int(round(y0 + (y1 - y0) * t))
-        if 0 <= x < width and 0 <= y < height:
-            _blend_pixel(pixels, width, x, y, color, 0.92)
-
-
-def _draw_circle_outline(
-    pixels: bytearray,
-    width: int,
-    height: int,
-    cx: float,
-    cy: float,
-    radius: float,
-    color: RGB,
-) -> None:
-    segments = 256
-    for index in range(segments):
-        angle = (index / segments) * math.pi * 2.0
-        x = int(round(cx + math.cos(angle) * radius))
-        y = int(round(cy + math.sin(angle) * radius))
-        if 0 <= x < width and 0 <= y < height:
-            _blend_pixel(pixels, width, x, y, color, 0.75)
-
-
-def _blend_pixel(pixels: bytearray, width: int, x: int, y: int, color: RGB, alpha: float) -> None:
-    offset = (y * width + x) * 3
-    for channel in range(3):
-        current = pixels[offset + channel]
-        blended = int(round(current * (1.0 - alpha) + color[channel] * alpha))
-        pixels[offset + channel] = max(0, min(255, blended))
-
-
-def _encode_png(width: int, height: int, pixels: bytearray) -> bytes:
-    header = b"\x89PNG\r\n\x1a\n"
-    ihdr = struct.pack("!IIBBBBB", width, height, 8, 2, 0, 0, 0)
-
-    raw_rows = bytearray()
-    row_bytes = width * 3
-    for y in range(height):
-        raw_rows.append(0)
-        start = y * row_bytes
-        raw_rows.extend(pixels[start:start + row_bytes])
-
-    compressed = zlib.compress(bytes(raw_rows), level=9)
-    return b"".join(
-        [
-            header,
-            _png_chunk(b"IHDR", ihdr),
-            _png_chunk(b"IDAT", compressed),
-            _png_chunk(b"IEND", b""),
-        ]
-    )
-
-
-def _png_chunk(chunk_type: bytes, data: bytes) -> bytes:
-    return (
-        struct.pack("!I", len(data))
-        + chunk_type
-        + data
-        + struct.pack("!I", zlib.crc32(chunk_type + data) & 0xFFFFFFFF)
-    )
 
 
 def _detect_grid_size(*grids: Optional[Sequence[Sequence[float]]]) -> Tuple[int, int]:

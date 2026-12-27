@@ -7,8 +7,6 @@ import threading
 import time
 from typing import Optional
 
-from monitor_service import MonitorService
-
 from .analytics.autorate import AutorateAdvisor
 from .analytics.bufferbloat import build_bufferbloat_curve
 from .analytics.outages import build_outage_timeline
@@ -16,6 +14,7 @@ from .analytics.throughput import compute_optimal_throughput
 from .config import Settings
 from .ingestion import StarlinkCollector
 from .models import TelemetrySample, isoformat_z
+from .sky.monitor import MonitorService
 from .transport import WebSocketHub
 
 

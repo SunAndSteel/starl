@@ -11,9 +11,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from monitor_service import MonitorService
-
 from .config import get_settings
+from .sky.monitor import MonitorService
 from .service import TelemetryService
 from .transport import WebSocketHub
 
