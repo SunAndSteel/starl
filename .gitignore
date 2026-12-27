@@ -39,3 +39,5 @@ pnpm-debug.log*
 # `frontend/dist` is intentionally NOT ignored because this project's FastAPI
 # app can serve the built frontend from that directory and the current repo
 # already tracks those files.
+
+monitor_state.json
