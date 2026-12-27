@@ -26,6 +26,8 @@ uvicorn server:app --host 127.0.0.1 --port 8000
 Open http://127.0.0.1:8000.
 Enter the dish's latitude, longitude, and altitude in the interface to enable satellite tracking.
 
+---
+
 ## Development
 
 ```bash
@@ -41,3 +43,9 @@ bun --cwd frontend --bun run dev
 - `backend/app/storage.py`: JSON persistence
 - `frontend/`: user interface and WebGL rendering
 - `data/`: TLE satellite data
+
+## TODOs
+
+- [ ] Implement a 'domain package' for shared code, calculations and conventions.
+- [ ] Migrate to Fastify.
+- [ ] Bundle the whole app in a executable file for release.
