@@ -34,7 +34,7 @@ class StarlinkCollector:
         samples: list[TelemetrySample] = []
 
         try:
-            status, _, alerts = starlink_grpc.status_data(context=self.context)
+            status, _, alerts, *_ = starlink_grpc.status_data(context=self.context)
         except Exception as exc:
             errors.append(f"status_data: {exc}")
 

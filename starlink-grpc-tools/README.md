@@ -28,6 +28,8 @@ This step is no longer required, nor is it particularly recommended, so the deta
 
 ### Enabling access to location data
 
+<b>NOTE</b>: As of 2026-May, location data is no longer available via grpc for most service plans, so the following instructions likely won't do anything useful.
+
 This step is only required if you want to use the `location` data group with the grpc scripts. Note that it will allow any device on your local (home) network to access the physical location (GPS) data for your dish. If you are not comfortable with that, then do not enable it.
 
 Access to location data must be enabled per dish and currently (2022-Sep), this can only be done using the Starlink mobile app, version 2022.09.0 or later. It cannot be done using the browser app. To enable access, you must be logged in to your Starlink account. You can log in by pressing the user icon in the upper left corner of the main screen of the app. Once logged in, from the main screen, select SETTINGS, then select ADVANCED, then select DEBUG DATA. Scroll down and you should see a toggle switch for "allow access on local network" in a section labelled STARLINK LOCATION, which should be off by default. Turn that switch on to enable access or off to disable it. This may move in the future, and there is no guarantee the ability to enable this feature will remain in the app.
@@ -58,6 +60,12 @@ python3 dish_grpc_influx.py -t 30 [... probably other args to specify server opt
 ```
 
 The exception to this is `dish_grpc_prometheus.py`, for which the timing interval is determined by whatever is polling the HTTP page it exports.
+
+`dish_grpc_prometheus.py` supports the same status and history stats modes as the other scripts. In particular, include the `ping_drop` mode to also export ping drop statistics, which can be useful for tracking packet loss in Grafana:
+```shell script
+python3 dish_grpc_prometheus.py status ping_drop
+```
+The packet loss ratio over the reported sample window can be computed as `starlink_ping_stats_total_ping_drop / starlink_ping_stats_samples`. By default the statistics cover the dish's 15 minute history buffer. Note that for `dish_grpc_prometheus.py` the collection interval is determined by how often the exported HTTP page is polled, so the `-t`/`-o` loop options do not apply here (see the [Polling interval](#polling-interval) section for the scripts that do use them).
 
 Some of the scripts (currently only the InfluxDB and MQTT ones) also support specifying options through environment variables. See details in the scripts for the environment variables that map to options.
 

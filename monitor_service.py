@@ -169,6 +169,8 @@ class MonitorService:
                     "uplink_bps": self.status.get("uplink_throughput_bps"),
                     "fraction_obstructed": self.status.get("fraction_obstructed"),
                     "state": self.status.get("state"),
+                    "signal_quality": self.status.get("signal_quality"),
+                    "software_update_state": self.status.get("software_update_state"),
                 },
                 "observer": observer,
                 "persistent_obstructions": {
@@ -299,7 +301,7 @@ class MonitorService:
                 errors.append(f"obstruction_map: {exc}")
 
             try:
-                status, _, alerts = starlink_grpc.status_data(context=self.ctx)
+                status, _, alerts, *_ = starlink_grpc.status_data(context=self.ctx)
             except Exception as exc:
                 errors.append(f"status_data: {exc}")
 
