@@ -22,7 +22,6 @@ export function useMonitorState() {
       url: `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/ws`,
       onState: setConnection,
       async onMessage(snapshot) {
-        // A slower HTTP response must not overwrite a newer live frame.
         await queryClient.cancelQueries({ queryKey: stateQueryKey });
         if (active) queryClient.setQueryData(stateQueryKey, snapshot);
       },

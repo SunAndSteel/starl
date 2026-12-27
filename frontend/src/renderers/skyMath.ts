@@ -1,20 +1,33 @@
-export function clamp(value, minimum, maximum) {
+import type { MonitorSnapshot } from "../types";
+
+/** Coordonnees dans le repere Est, Zenith, Nord. */
+export type Vector3 = readonly number[];
+/** Projection polaire normalisee de la carte d'obstructions. */
+export type Projection = ReturnType<typeof normalizeProjection>;
+type ProjectionMetadata = NonNullable<MonitorSnapshot["sky"]>["projection"];
+
+/** Borne une valeur dans un intervalle ferme. */
+export function clamp(value: number, minimum: number, maximum: number) {
   return Math.max(minimum, Math.min(maximum, value));
 }
 
-export function normalizeAzimuth(value) {
+/** Ramene un azimut dans l'intervalle [0, 360[. */
+export function normalizeAzimuth(value: number) {
   return ((value % 360) + 360) % 360;
 }
 
-export function dotVec3(a, b) {
+/** Calcule le produit scalaire de deux directions. */
+export function dotVec3(a: Vector3, b: Vector3) {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-export function crossVec3(a, b) {
+/** Calcule le produit vectoriel dans le repere commun. */
+export function crossVec3(a: Vector3, b: Vector3) {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
-export function normalizeVec3(vector) {
+/** Normalise une direction ; utilise le nord si sa norme est nulle. */
+export function normalizeVec3(vector: Vector3) {
   const [x, y, z] = vector;
   const length = Math.hypot(x, y, z);
   if (length <= 1e-9) {
@@ -23,7 +36,8 @@ export function normalizeVec3(vector) {
   return [x / length, y / length, z / length];
 }
 
-export function azelToXYZ(azimuthDeg, elevationDeg) {
+/** Convertit les angles en degres : X est, Y zenith, Z nord. */
+export function azelToXYZ(azimuthDeg: number, elevationDeg: number) {
   const azimuth = (azimuthDeg * Math.PI) / 180;
   const elevation = (elevationDeg * Math.PI) / 180;
   return normalizeVec3([
@@ -33,7 +47,8 @@ export function azelToXYZ(azimuthDeg, elevationDeg) {
   ]);
 }
 
-export function xyzToAzEl(vector) {
+/** Retrouve l'azimut et l'elevation en degres d'une direction. */
+export function xyzToAzEl(vector: Vector3) {
   const [x, y, z] = normalizeVec3(vector);
   return {
     azimuth: normalizeAzimuth((Math.atan2(x, z) * 180) / Math.PI),
@@ -41,7 +56,8 @@ export function xyzToAzEl(vector) {
   };
 }
 
-export function slerp(v0, v1, t) {
+/** Interpole sur la sphere sans discontinuite au passage de l'azimut zero. */
+export function slerp(v0: Vector3, v1: Vector3, t: number) {
   const from = normalizeVec3(v0);
   const to = normalizeVec3(v1);
   let dot = clamp(dotVec3(from, to), -1, 1);
@@ -73,7 +89,8 @@ export function slerp(v0, v1, t) {
   ]);
 }
 
-export function normalizeProjection(width, height, projection) {
+/** Complete les metadonnees polaires avec les dimensions de la grille. */
+export function normalizeProjection(width: number, height: number, projection: ProjectionMetadata) {
   return {
     centerX: Number(projection?.center_x ?? (width - 1) / 2),
     centerY: Number(projection?.center_y ?? (height - 1) / 2),
@@ -83,7 +100,8 @@ export function normalizeProjection(width, height, projection) {
   };
 }
 
-export function gridCellToAzEl(x, y, projection) {
+/** Projette le centre d'une cellule polaire en angles horizontaux. */
+export function gridCellToAzEl(x: number, y: number, projection: Projection) {
   const dx = (x + 0.5 - projection.centerX) / projection.radius;
   const dy = (projection.centerY - (y + 0.5)) / projection.radius;
   const radial = clamp(Math.hypot(dx, dy), 0, 1);
@@ -97,7 +115,8 @@ export function gridCellToAzEl(x, y, projection) {
   };
 }
 
-export function buildPerpendicularBasis(direction) {
+/** Construit une base orthonormale perpendiculaire a la direction. */
+export function buildPerpendicularBasis(direction: Vector3) {
   const axis = normalizeVec3(direction);
   const reference = Math.abs(axis[1]) < 0.92 ? [0, 1, 0] : [1, 0, 0];
   let u = normalizeVec3(crossVec3(reference, axis));
@@ -108,7 +127,8 @@ export function buildPerpendicularBasis(direction) {
   return { u, v };
 }
 
-export function buildFovBoundaryVectors(dishVec, halfAngleDeg, segments = 96) {
+/** Echantillonne le bord du cone ; le dernier point ferme la boucle. */
+export function buildFovBoundaryVectors(dishVec: Vector3, halfAngleDeg: number, segments = 96) {
   const axis = normalizeVec3(dishVec);
   const { u, v } = buildPerpendicularBasis(axis);
   const halfAngle = (halfAngleDeg * Math.PI) / 180;

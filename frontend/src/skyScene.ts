@@ -1,13 +1,18 @@
-import { createSkyRenderer } from "./renderers/skyView.js";
-import { buildDishModel, buildObstructionMesh } from "./skyGeometry.js";
-import { createSatelliteClock, sampleTrack, satelliteAppearance } from "./satelliteAnimation.js";
+import type { SceneData } from "./renderers/skyView/types.ts";
+import { createSkyRenderer } from "./renderers/skyView/index.ts";
+import { buildDishModel, buildObstructionMesh } from "./renderers/skyGeometry.ts";
+import {
+  createSatelliteClock,
+  sampleTrack,
+  satelliteAppearance,
+} from "./renderers/satelliteAnimation.ts";
 import {
   azelToXYZ,
   buildFovBoundaryVectors,
   clamp,
   normalizeProjection,
   xyzToAzEl,
-} from "./skyMath.js";
+} from "./renderers/skyMath.ts";
 import type {
   Dish,
   Layers,
@@ -46,23 +51,6 @@ type AnimatedSatellite = {
   quality: number;
   rawQuality: number;
   opacity: number;
-};
-type SceneData = {
-  obstructionMap: Float32Array;
-  dishVector: Array<number>;
-  cosHalf: number;
-  solidLayers: Array<{
-    points: Float32Array;
-    color: Array<number>;
-    alpha: number;
-  }>;
-  layers: Array<never>;
-  satellites: Float32Array;
-  lineLayers: Array<{
-    points: Float32Array;
-    color: Array<number>;
-    primitive: string;
-  }>;
 };
 type SceneOptions = {
   skyCanvas: HTMLCanvasElement;
@@ -465,7 +453,12 @@ export function createSkyScene({
   }
 
   function buildDishAxisLayer(dish: Dish) {
-    if (!Number.isFinite(dish?.azimuth) || !Number.isFinite(dish?.elevation)) {
+    if (
+      dish.azimuth == null ||
+      dish.elevation == null ||
+      !Number.isFinite(dish.azimuth) ||
+      !Number.isFinite(dish.elevation)
+    ) {
       return EMPTY_FLOAT32;
     }
     const point = scaleVector(azelToXYZ(dish.azimuth, dish.elevation), DISH_AXIS_RADIUS);
@@ -473,7 +466,12 @@ export function createSkyScene({
   }
 
   function buildFovRingLayer(dish: Dish) {
-    if (!Number.isFinite(dish?.azimuth) || !Number.isFinite(dish?.elevation)) {
+    if (
+      dish.azimuth == null ||
+      dish.elevation == null ||
+      !Number.isFinite(dish.azimuth) ||
+      !Number.isFinite(dish.elevation)
+    ) {
       return EMPTY_FLOAT32;
     }
     const halfAngle = Number(dish?.fov_half_angle_deg ?? 55);
@@ -491,7 +489,12 @@ export function createSkyScene({
   }
 
   function buildFovSpokeLayer(dish: Dish) {
-    if (!Number.isFinite(dish?.azimuth) || !Number.isFinite(dish?.elevation)) {
+    if (
+      dish.azimuth == null ||
+      dish.elevation == null ||
+      !Number.isFinite(dish.azimuth) ||
+      !Number.isFinite(dish.elevation)
+    ) {
       return EMPTY_FLOAT32;
     }
     const halfAngle = Number(dish?.fov_half_angle_deg ?? 55);

@@ -12,7 +12,7 @@
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "preview": "vite preview",
-    "test": "node --test src/*.test.js src/renderers/*.test.js && vitest run",
+    "test": "node --test src/*.test.js && vitest run",
     "test:ui": "vitest run"
   },
   "dependencies": {

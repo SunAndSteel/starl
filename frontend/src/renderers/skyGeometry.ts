@@ -1,20 +1,28 @@
-import { azelToXYZ, clamp, crossVec3, gridCellToAzEl, normalizeVec3 } from "./skyMath.js";
+import { azelToXYZ, clamp, crossVec3, gridCellToAzEl, normalizeVec3 } from "./skyMath.ts";
+import type { Projection, Vector3 } from "./skyMath.ts";
+import type { Dish } from "../types";
 
 const EMPTY = new Float32Array(0);
 
-export function buildDishModel(dish) {
-  if (!Number.isFinite(dish?.azimuth) || !Number.isFinite(dish?.elevation)) {
+/** Construit le maillage entrelace et le contour de l'antenne orientee. */
+export function buildDishModel(dish: Dish) {
+  if (
+    dish.azimuth == null ||
+    dish.elevation == null ||
+    !Number.isFinite(dish.azimuth) ||
+    !Number.isFinite(dish.elevation)
+  ) {
     return { mesh: EMPTY, outline: EMPTY };
   }
   const normal = azelToXYZ(dish.azimuth, dish.elevation);
   const azimuth = (dish.azimuth * Math.PI) / 180;
-  // A compass-aligned basis has no arbitrary-axis switch near the zenith.
   const right = [Math.cos(azimuth), 0, -Math.sin(azimuth)];
   const up = normalizeVec3(crossVec3(normal, right));
-  const mesh = [];
-  const outline = [];
-  const point = (x, y, z) => normal.map((n, i) => n * (z + 0.045) + right[i] * x + up[i] * y);
-  function triangle(a, b, c, shade) {
+  const mesh: number[] = [];
+  const outline: number[] = [];
+  const point = (x: number, y: number, z: number) =>
+    normal.map((n, i) => n * (z + 0.045) + right[i] * x + up[i] * y);
+  function triangle(a: Vector3, b: Vector3, c: Vector3, shade: number) {
     const n = normalizeVec3(
       crossVec3(
         b.map((v, i) => v - a[i]),
@@ -23,14 +31,14 @@ export function buildDishModel(dish) {
     );
     for (const p of [a, b, c]) mesh.push(...p, ...n, shade);
   }
-  function quad(a, b, c, d, shade) {
+  function quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, shade: number) {
     triangle(a, b, c, shade);
     triangle(a, c, d, shade);
   }
-  function line(a, b, alpha) {
+  function line(a: Vector3, b: Vector3, alpha: number) {
     outline.push(...a, alpha, ...b, alpha);
   }
-  function profile(width, height, radius, z) {
+  function profile(width: number, height: number, radius: number, z: number) {
     const points = [];
     for (let corner = 0; corner < 4; corner++) {
       const cx = (corner === 0 || corner === 3 ? 1 : -1) * (width / 2 - radius);
@@ -42,7 +50,6 @@ export function buildDishModel(dish) {
     }
     return points;
   }
-  // Standard / Gen 3 proportions: 594 x 383 x 39.7 mm, with a slim rear kickstand.
   const height = 0.3;
   const width = (height * 383) / 594;
   const thickness = (height * 39.7) / 594;
@@ -58,8 +65,16 @@ export function buildDishModel(dish) {
     line(front[i], front[j], 0.34);
     line(rear[i], rear[j], 0.2);
   }
-  function box(cx, cy, cz, hx, hy, hz, shade) {
-    const p = (x, y, z) => point(cx + x * hx, cy + y * hy, cz + z * hz);
+  function box(
+    cx: number,
+    cy: number,
+    cz: number,
+    hx: number,
+    hy: number,
+    hz: number,
+    shade: number,
+  ) {
+    const p = (v: number[]) => point(cx + v[0] * hx, cy + v[1] * hy, cz + v[2] * hz);
     for (const face of [
       [
         [-1, -1, 1],
@@ -98,11 +113,10 @@ export function buildDishModel(dish) {
         [-1, -1, 1],
       ],
     ])
-      quad(...face.map((v) => p(...v)), shade);
+      quad(p(face[0]), p(face[1]), p(face[2]), p(face[3]), shade);
   }
   box(0, -0.005, -thickness / 2 - 0.002, 0.026, 0.048, 0.003, 0.38);
   box(0, 0.035, -0.018, 0.041, 0.006, 0.007, 0.28);
-  // Two tapered struts and their cross foot, rather than the Gen 2 mast/base.
   for (const x of [-0.037, 0.037]) {
     const a = point(x - 0.004, 0.035, -0.022);
     const b = point(x + 0.004, 0.035, -0.022);
@@ -111,7 +125,7 @@ export function buildDishModel(dish) {
     const offset = normal.map((v) => -v * 0.005);
     const back = [a, b, c, d].map((p) => p.map((v, i) => v + offset[i]));
     quad(a, b, c, d, 0.35);
-    quad(...back.slice().reverse(), 0.35);
+    quad(back[3], back[2], back[1], back[0], 0.35);
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4;
       quad([a, b, c, d][i], back[i], back[j], [a, b, c, d][j], 0.44);
@@ -121,13 +135,20 @@ export function buildDishModel(dish) {
   box(0, -0.072, -0.073, 0.043, 0.004, 0.004, 0.32);
   box(0, -0.045, -0.018, 0.01, 0.005, 0.004, 0.12);
   for (let i = 0; i < 16; i++) {
-    const cable = (t) => point(0.012 * Math.sin(t * Math.PI), -0.05 - t * 0.12, -0.024 - t * 0.05);
+    const cable = (t: number) =>
+      point(0.012 * Math.sin(t * Math.PI), -0.05 - t * 0.12, -0.024 - t * 0.05);
     line(cable(i / 16), cable((i + 1) / 16), 0.45);
   }
   return { mesh: new Float32Array(mesh), outline: new Float32Array(outline) };
 }
 
-export function buildObstructionMesh(grid, width, height, projection) {
+/** Projette chaque cellule valide sur la sphere dans le repere des satellites. */
+export function buildObstructionMesh(
+  grid: ReadonlyArray<ReadonlyArray<number>> | undefined,
+  width: number,
+  height: number,
+  projection: Projection,
+) {
   if (!grid?.length || !width || !height) return EMPTY;
   const values = [];
   for (let y = 0; y < Math.min(height, grid.length); y++) {

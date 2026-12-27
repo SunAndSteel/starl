@@ -40,7 +40,6 @@ function ObserverForm({ observer }: { observer: Observer | null | undefined }) {
   const save = useMutation({
     mutationFn: async (submitted: ObserverDraft) => {
       await postJson("/api/observer", parseObserverDraft(submitted));
-      // Saving the position succeeds independently of a catalogue download.
       try {
         await postJson("/api/tle/refresh");
         return "Position enregistrée.";
@@ -58,7 +57,7 @@ function ObserverForm({ observer }: { observer: Observer | null | undefined }) {
         save.mutate(values);
       }}
     >
-      <p className="control-heading">Observateur</p>
+      <p className="control-heading">Position</p>
       <div className="observer-fields">
         {(
           [
@@ -233,7 +232,7 @@ export function App() {
             onStatus={setSceneStatus}
           />
           <Panel id="status-panel" title="Statut en direct">
-            <StatusPanel snapshot={snapshot} connection={connection} sceneStatus={sceneStatus} />
+            <StatusPanel snapshot={snapshot} />
           </Panel>
         </div>
       </section>

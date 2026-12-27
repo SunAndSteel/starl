@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { azelToXYZ, xyzToAzEl, buildFovBoundaryVectors, dotVec3 } from "./skyMath.js";
-import { createSatelliteClock, sampleTrack, satelliteAppearance } from "./satelliteAnimation.js";
+import { azelToXYZ, xyzToAzEl, buildFovBoundaryVectors, dotVec3 } from "./renderers/skyMath.ts";
+import {
+  createSatelliteClock,
+  sampleTrack,
+  satelliteAppearance,
+} from "./renderers/satelliteAnimation.ts";
 
 const point = (t, az, el = 50, quality = 1) => ({
   t,

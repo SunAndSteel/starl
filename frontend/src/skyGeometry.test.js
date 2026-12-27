@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildDishModel, buildObstructionMesh } from "./skyGeometry.js";
-import { normalizeProjection, azelToXYZ, dotVec3 } from "./skyMath.js";
+import { buildDishModel, buildObstructionMesh } from "./renderers/skyGeometry.ts";
+import { normalizeProjection, azelToXYZ, dotVec3 } from "./renderers/skyMath.ts";
 
 test("dish has finite unit normals and its radome faces the beam", () => {
   for (const elevation of [0, 69, 89.99, 90]) {

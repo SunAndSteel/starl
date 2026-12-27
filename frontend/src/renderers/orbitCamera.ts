@@ -1,4 +1,5 @@
-import { clamp, crossVec3, dotVec3, normalizeVec3 } from "../skyMath.js";
+import { clamp, crossVec3, dotVec3, normalizeVec3 } from "./skyMath.ts";
+import type { Vector3 } from "./skyMath.ts";
 
 const FULL_TURN = Math.PI * 2;
 const DEFAULT_OPTIONS = {
@@ -18,20 +19,22 @@ const DEFAULT_OPTIONS = {
   far: 20.0,
 };
 
-function wrapAngle(value) {
+/** Ramene un angle en radians dans un tour complet. */
+function wrapAngle(value: number) {
   return ((value % FULL_TURN) + FULL_TURN) % FULL_TURN;
 }
 
-function lerpScalar(from, to, alpha) {
+function lerpScalar(from: number, to: number, alpha: number) {
   return from + (to - from) * alpha;
 }
 
-function lerpAngle(from, to, alpha) {
+/** Suit le plus court arc pour amortir la rotation de la camera. */
+function lerpAngle(from: number, to: number, alpha: number) {
   const delta = ((((to - from) % FULL_TURN) + FULL_TURN + Math.PI) % FULL_TURN) - Math.PI;
   return from + delta * alpha;
 }
 
-function sphericalToCartesian(radius, theta, phi) {
+function sphericalToCartesian(radius: number, theta: number, phi: number) {
   return [
     radius * Math.sin(phi) * Math.sin(theta),
     radius * Math.cos(phi),
@@ -39,7 +42,8 @@ function sphericalToCartesian(radius, theta, phi) {
   ];
 }
 
-function buildPerspectiveMatrix(fovY, aspect, near, far) {
+/** Construit la matrice de projection en ordre colonne pour WebGL. */
+function buildPerspectiveMatrix(fovY: number, aspect: number, near: number, far: number) {
   const f = 1.0 / Math.tan(fovY * 0.5);
   const nf = 1.0 / (near - far);
   return new Float32Array([
@@ -62,7 +66,8 @@ function buildPerspectiveMatrix(fovY, aspect, near, far) {
   ]);
 }
 
-function buildLookAtMatrix(eye, target, up) {
+/** Oriente la vue vers la cible avec un axe vertical non degenere. */
+function buildLookAtMatrix(eye: Vector3, target: Vector3, up: Vector3) {
   const zAxis = normalizeVec3([eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]]);
 
   let xAxis = crossVec3(up, zAxis);
@@ -93,8 +98,12 @@ function buildLookAtMatrix(eye, target, up) {
   ]);
 }
 
-export function createOrbitCamera(canvas, options = {}) {
-  let lastTick = null;
+/** Installe une camera orbitale amortie et ses gestionnaires de pointeur. */
+export function createOrbitCamera(
+  canvas: HTMLCanvasElement,
+  options: Partial<typeof DEFAULT_OPTIONS> = {},
+) {
+  let lastTick: number | null = null;
   const settings = { ...DEFAULT_OPTIONS, ...options };
   const defaults = {
     theta: wrapAngle(settings.theta),
@@ -109,14 +118,14 @@ export function createOrbitCamera(canvas, options = {}) {
     targetTheta: defaults.theta,
     targetPhi: defaults.phi,
     targetRadius: defaults.radius,
-    pointerId: null,
+    pointerId: null as number | null,
     dragging: false,
     lastX: 0,
     lastY: 0,
     dirty: true,
   };
 
-  function syncCanvasDragging(isDragging) {
+  function syncCanvasDragging(isDragging: boolean) {
     canvas.classList.toggle("is-dragging", isDragging);
   }
 
@@ -126,7 +135,7 @@ export function createOrbitCamera(canvas, options = {}) {
     syncCanvasDragging(false);
   }
 
-  function onPointerDown(event) {
+  function onPointerDown(event: PointerEvent) {
     if (event.button !== 0) {
       return;
     }
@@ -139,7 +148,7 @@ export function createOrbitCamera(canvas, options = {}) {
     canvas.setPointerCapture(event.pointerId);
   }
 
-  function onPointerMove(event) {
+  function onPointerMove(event: PointerEvent) {
     if (!state.dragging || state.pointerId !== event.pointerId) {
       return;
     }
@@ -158,7 +167,7 @@ export function createOrbitCamera(canvas, options = {}) {
     state.dirty = true;
   }
 
-  function onPointerUp(event) {
+  function onPointerUp(event: PointerEvent) {
     if (state.pointerId !== event.pointerId) {
       return;
     }
@@ -167,7 +176,7 @@ export function createOrbitCamera(canvas, options = {}) {
     state.dirty = true;
   }
 
-  function onPointerCancel(event) {
+  function onPointerCancel(event: PointerEvent) {
     if (state.pointerId !== event.pointerId) {
       return;
     }
@@ -175,7 +184,7 @@ export function createOrbitCamera(canvas, options = {}) {
     state.dirty = true;
   }
 
-  function onWheel(event) {
+  function onWheel(event: WheelEvent) {
     event.preventDefault();
     const zoomScale = Math.exp(event.deltaY * settings.zoomSpeed);
     state.targetRadius = clamp(
@@ -194,6 +203,7 @@ export function createOrbitCamera(canvas, options = {}) {
   canvas.addEventListener("wheel", onWheel, { passive: false });
 
   return {
+    /** Avance l'amortissement independamment de la frequence d'affichage. */
     tick(now = performance.now()) {
       const elapsed = lastTick === null ? 1000 / 60 : Math.max(0, now - lastTick);
       lastTick = now;
@@ -230,8 +240,8 @@ export function createOrbitCamera(canvas, options = {}) {
       return changed;
     },
 
-    getMatrices(aspect) {
-      // Preserve the horizontal field on portrait screens instead of cropping the sky.
+    /** Calcule la vue et preserve le champ horizontal sur les ecrans portrait. */
+    getMatrices(aspect: number) {
       const fovY =
         2 * Math.atan(Math.tan(settings.fovY * 0.5) / Math.min(1, Math.max(aspect, 1e-6)));
       const position = sphericalToCartesian(state.radius, state.theta, state.phi);
@@ -248,6 +258,7 @@ export function createOrbitCamera(canvas, options = {}) {
       };
     },
 
+    /** Retablit la position initiale de la camera. */
     reset() {
       state.theta = defaults.theta;
       state.phi = defaults.phi;
@@ -258,6 +269,7 @@ export function createOrbitCamera(canvas, options = {}) {
       state.dirty = true;
     },
 
+    /** Retire les ecouteurs installes sur le canvas. */
     destroy() {
       stopDragging();
       canvas.removeEventListener("pointerdown", onPointerDown);
