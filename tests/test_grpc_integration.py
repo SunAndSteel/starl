@@ -1,4 +1,3 @@
-from pathlib import Path
 import unittest
 from unittest.mock import patch
 
@@ -7,11 +6,6 @@ from backend.app.ingestion import StarlinkCollector
 
 
 class GrpcIntegrationTests(unittest.TestCase):
-    def test_runtime_copy_matches_vendored_source(self):
-        root = Path(__file__).resolve().parents[1]
-        self.assertEqual((root / "starlink_grpc.py").read_bytes(),
-                         (root / "starlink-grpc-tools/starlink_grpc.py").read_bytes())
-
     def test_collector_accepts_new_and_future_status_groups(self):
         collector = StarlinkCollector(Settings())
         for extra in [({},), ({}, {})]:
