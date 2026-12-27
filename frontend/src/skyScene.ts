@@ -263,7 +263,7 @@ export function createSkyScene({
       N: scaleVector(azelToXYZ(0, 0), 1.01),
       S: scaleVector(azelToXYZ(180, 0), 1.01),
       E: scaleVector(azelToXYZ(90, 0), 1.01),
-      O: scaleVector(azelToXYZ(270, 0), 1.01),
+      W: scaleVector(azelToXYZ(270, 0), 1.01),
     };
 
     Object.entries(skyCardinals).forEach(([label, element]) => {
@@ -610,11 +610,11 @@ export function createSkyScene({
     if (uiTime - lastStatusAt >= 1000) {
       lastStatusAt = uiTime;
       const status = {
-        renderer: state.skyRendererSupportsWebgl ? "WebGL" : "Indisponible",
+        renderer: state.skyRendererSupportsWebgl ? "WebGL" : "Unavailable",
         error: state.skyRenderError,
         camera: camera
-          ? `Rotation ${((camera.theta * 180) / Math.PI).toFixed(0)}°, inclinaison ${((camera.phi * 180) / Math.PI).toFixed(0)}°, distance ${camera.radius.toFixed(2)}`
-          : "Indisponible",
+          ? `Rotation ${((camera.theta * 180) / Math.PI).toFixed(0)}°, tilt ${((camera.phi * 180) / Math.PI).toFixed(0)}°, distance ${camera.radius.toFixed(2)}`
+          : "Unavailable",
       };
       const signature = JSON.stringify(status);
       if (signature !== lastStatus) {

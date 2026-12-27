@@ -11,7 +11,7 @@ export async function requestJson<TResponse>(
   if (!response.ok || result?.error) {
     throw new Error(result?.error || result?.detail || `${url} : HTTP ${response.status}`);
   }
-  if (result === null) throw new Error(`${url} : reponse JSON invalide`);
+  if (result === null) throw new Error(`${url}: invalid JSON response`);
   return result;
 }
 
@@ -39,14 +39,14 @@ export function parseObserverDraft(draft: ObserverDraft) {
     Math.abs(latitude) > 90 ||
     Math.abs(longitude) > 180
   ) {
-    throw new Error("Entre une latitude, une longitude et une altitude valides.");
+    throw new Error("Enter a valid latitude, longitude and altitude.");
   }
   return { latitude, longitude, altitude_m: altitude };
 }
 
 export async function exportPng() {
   const response = await fetch("/api/export?layer=average");
-  if (!response.ok) throw new Error(`Export PNG : HTTP ${response.status}`);
+  if (!response.ok) throw new Error(`PNG export: HTTP ${response.status}`);
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
   link.href = url;

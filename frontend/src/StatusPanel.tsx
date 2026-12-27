@@ -13,10 +13,10 @@ export function StatusPanel({ snapshot }: StatusPanelProps) {
   const observer = sky.observer;
   const stats = sky.persistent_obstructions?.stats ?? {};
   const metrics = [
-    ["Latence", formatMs(status.latency_ms)],
-    ["Perte", formatPct(status.drop_rate)],
-    ["Descendant", formatBps(status.downlink_bps)],
-    ["Montant", formatBps(status.uplink_bps)],
+    ["Latency", formatMs(status.latency_ms)],
+    ["Packet loss", formatPct(status.drop_rate)],
+    ["Downlink", formatBps(status.downlink_bps)],
+    ["Uplink", formatBps(status.uplink_bps)],
     ["Uptime", formatUptime(status.uptime_s)],
   ];
 
@@ -32,25 +32,25 @@ export function StatusPanel({ snapshot }: StatusPanelProps) {
       </div>
       <div className="sky-footer">
         <div id="sky-status" className="sky-meta">
-          <strong>Antenne</strong>{" "}
+          <strong>Dish</strong>{" "}
           {dish.azimuth != null && dish.elevation != null
             ? `${dish.azimuth.toFixed(1)}° / ${dish.elevation.toFixed(1)}°`
-            : "direction indisponible"}
+            : "direction unavailable"}
           <br />
-          <strong>Champ</strong>{" "}
+          <strong>Field of view</strong>{" "}
           {dish.fov_total_angle_deg != null
-            ? `${dish.fov_total_angle_deg.toFixed(0)}° de cône`
-            : "indisponible"}
+            ? `${dish.fov_total_angle_deg.toFixed(0)}° cone`
+            : "unavailable"}
           <br />
           <strong>Position</strong>{" "}
           {observer
-            ? `${observer.latitude}, ${observer.longitude}${observer.altitude_m != null ? `, ${observer.altitude_m} m` : ""} (${observer.source === "manual" ? "manuel" : observer.source || "observateur"})`
-            : "position inconnue"}
+            ? `${observer.latitude}, ${observer.longitude}${observer.altitude_m != null ? `, ${observer.altitude_m} m` : ""} (${observer.source === "manual" ? "manual" : observer.source || "observer"})`
+            : "unknown position"}
           <br />
-          <strong>Obstructions</strong> {stats.obstructed_cells || 0} cellules,{" "}
+          <strong>Obstructions</strong> {stats.obstructed_cells || 0} cells,{" "}
           {stats.coverage != null
-            ? `${(stats.coverage * 100).toFixed(1)}% du ciel obstrué`
-            : "pas de statistiques"}
+            ? `${(stats.coverage * 100).toFixed(1)}% of sky obstructed`
+            : "no statistics"}
           <br />
           <strong>Projection</strong> {sky.projection?.reference_frame || "FRAME_EARTH"}
         </div>
@@ -58,14 +58,14 @@ export function StatusPanel({ snapshot }: StatusPanelProps) {
           <strong>Satellites</strong>{" "}
           {observer
             ? tle.available
-              ? `${tle.active_segment_count ?? tle.visible_count ?? sky.live_satellites?.length ?? 0} dans le faisceau / ${tle.satellite_count ?? 0} catalogués`
-              : tle.error || "catalogue indisponible"
-            : "position inconnue"}
+              ? `${tle.active_segment_count ?? tle.visible_count ?? sky.live_satellites?.length ?? 0} in beam / ${tle.satellite_count ?? 0} cataloged`
+              : tle.error || "catalog unavailable"
+            : "unknown position"}
           <br />
           {(tle.newest_epoch_age_days ?? 0) > 7 && (
             <>
-              <strong>TLE anciens</strong> Le plus récent date de{" "}
-              {Math.floor(tle.newest_epoch_age_days ?? 0)} jours. Positions incertaines.
+              <strong>Outdated TLEs</strong> The latest is{" "}
+              {Math.floor(tle.newest_epoch_age_days ?? 0)} days old. Positions are uncertain.
               <br />
             </>
           )}

@@ -18,8 +18,8 @@ function Panel({ id, title, children }: { id: string; title: string; children: R
           type="button"
           popoverTarget={id}
           popoverTargetAction="hide"
-          aria-label={`Fermer ${title}`}
-          title="Fermer"
+          aria-label={`Close ${title}`}
+          title="Close"
         >
           <X aria-hidden="true" />
         </button>
@@ -42,9 +42,9 @@ function ObserverForm({ observer }: { observer: Observer | null | undefined }) {
       await postJson("/api/observer", parseObserverDraft(submitted));
       try {
         await postJson("/api/tle/refresh");
-        return "Position enregistrée.";
+        return "Position saved.";
       } catch (error) {
-        return `Position enregistrée. Rafraîchissement TLE : ${error instanceof Error ? error.message : "échec"}`;
+        return `Position saved. TLE refresh: ${error instanceof Error ? error.message : "failed"}`;
       }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: stateQueryKey }),
@@ -87,7 +87,7 @@ function ObserverForm({ observer }: { observer: Observer | null | undefined }) {
         disabled={save.isPending}
         aria-busy={save.isPending}
       >
-        <LocateFixed size={16} aria-hidden="true" /> Définir position
+        <LocateFixed size={16} aria-hidden="true" /> Set position
       </button>
       <p className="refresh-status" role="status">
         {save.error?.message ?? save.data}
@@ -105,14 +105,14 @@ function CatalogActions({ onResetCamera }: { onResetCamera(): void }) {
   });
   const catalog = refresh.data;
   const epoch = catalog?.newest_epoch
-    ? new Date(catalog.newest_epoch).toLocaleString("fr-BE")
-    : "inconnue";
+    ? new Date(catalog.newest_epoch).toLocaleString("en-GB")
+    : "unknown";
   const refreshMessage = refresh.isPending
-    ? "Téléchargement du catalogue..."
+    ? "Downloading catalog..."
     : refresh.error
-      ? `Échec : ${refresh.error.message}. Catalogue précédent conservé.`
+      ? `Failed: ${refresh.error.message}. Previous catalog retained.`
       : catalog
-        ? `${catalog.refresh_outcome === "unchanged" ? "Catalogue inchangé" : "Catalogue actualisé"} : ${catalog.satellite_count ?? 0} satellites. Dernière époque : ${epoch}.${catalog.source_message ? ` ${catalog.source_message}` : ""}${(catalog.newest_epoch_age_days ?? 0) > 7 ? " Attention : le catalogue local reste ancien." : ""}`
+        ? `${catalog.refresh_outcome === "unchanged" ? "Catalog unchanged" : "Catalog updated"}: ${catalog.satellite_count ?? 0} satellites. Latest epoch: ${epoch}.${catalog.source_message ? ` ${catalog.source_message}` : ""}${(catalog.newest_epoch_age_days ?? 0) > 7 ? " Warning: the local catalog is still outdated." : ""}`
         : "";
 
   return (
@@ -124,10 +124,10 @@ function CatalogActions({ onResetCamera }: { onResetCamera(): void }) {
         disabled={download.isPending}
         onClick={() => download.mutate()}
       >
-        <Download size={16} aria-hidden="true" /> Exporter PNG
+        <Download size={16} aria-hidden="true" /> Export PNG
       </button>
       <p className="refresh-status" role="status">
-        {download.error?.message ?? (download.isSuccess ? "PNG exporté." : "")}
+        {download.error?.message ?? (download.isSuccess ? "PNG exported." : "")}
       </p>
       <button
         id="tle-refresh-button"
@@ -137,7 +137,7 @@ function CatalogActions({ onResetCamera }: { onResetCamera(): void }) {
         aria-busy={refresh.isPending}
         onClick={() => refresh.mutate()}
       >
-        <RefreshCw size={16} aria-hidden="true" /> Rafraîchir TLE
+        <RefreshCw size={16} aria-hidden="true" /> Refresh TLE
       </button>
       <p id="tle-refresh-status" className="refresh-status" role="status">
         {refreshMessage}
@@ -148,7 +148,7 @@ function CatalogActions({ onResetCamera }: { onResetCamera(): void }) {
         type="button"
         onClick={onResetCamera}
       >
-        <RotateCcw size={16} aria-hidden="true" /> Réinitialiser la caméra
+        <RotateCcw size={16} aria-hidden="true" /> Reset camera
       </button>
     </div>
   );
@@ -162,7 +162,7 @@ export function App() {
     dish: true,
   });
   const [sceneStatus, setSceneStatus] = useState<SceneStatus>({
-    renderer: "Chargement",
+    renderer: "Loading",
     error: "",
     camera: "",
   });
@@ -174,7 +174,7 @@ export function App() {
         <div>
           <p className="eyebrow">Starl</p>
         </div>
-        <nav className="scene-tools" aria-label="Panneaux de la vue">
+        <nav className="scene-tools" aria-label="View panels">
           <button
             className="scene-tool"
             type="button"
@@ -188,8 +188,8 @@ export function App() {
             className="scene-tool"
             type="button"
             popoverTarget="status-panel"
-            aria-label="Statut en direct"
-            title="Statut en direct"
+            aria-label="Live status"
+            title="Live status"
           >
             <Activity aria-hidden="true" />
           </button>
@@ -203,13 +203,13 @@ export function App() {
               <CatalogActions onResetCamera={() => sceneRef.current?.resetCamera()} />
             </section>
             <section className="sidebar-card control-card">
-              <p className="control-heading">Couches</p>
+              <p className="control-heading">Layers</p>
               <div className="layer-stack">
                 {(
                   [
-                    ["mask", "Carte d'obstruction"],
-                    ["live", "Satellites en direct"],
-                    ["dish", "Vecteur de l'antenne"],
+                    ["mask", "Obstruction map"],
+                    ["live", "Live satellites"],
+                    ["dish", "Dish vector"],
                   ] as const
                 ).map(([layer, label]) => (
                   <label key={layer} className="layer-pill">
@@ -231,7 +231,7 @@ export function App() {
             sceneRef={sceneRef}
             onStatus={setSceneStatus}
           />
-          <Panel id="status-panel" title="Statut">
+          <Panel id="status-panel" title="Status">
             <StatusPanel snapshot={snapshot} />
           </Panel>
         </div>
@@ -240,7 +240,7 @@ export function App() {
         <p className="scene-notice" role="status">
           {sceneStatus.error ||
             error?.message ||
-            (isPending ? "Chargement des données..." : "Reconnexion au flux en direct...")}
+            (isPending ? "Loading data..." : "Reconnecting to the live stream...")}
         </p>
       )}
     </>

@@ -32,15 +32,15 @@ test("API errors expose the server message", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ error: "Catalogue indisponible" }), {
+      new Response(JSON.stringify({ error: "Catalog unavailable" }), {
         status: 502,
       }),
     ),
   );
-  await expect(requestJson("/api/tle/refresh")).rejects.toThrow("Catalogue indisponible");
+  await expect(requestJson("/api/tle/refresh")).rejects.toThrow("Catalog unavailable");
 });
 
 test("a malformed successful response is not cached as data", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("not json")));
-  await expect(requestJson("/api/state")).rejects.toThrow("JSON invalide");
+  await expect(requestJson("/api/state")).rejects.toThrow("invalid JSON response");
 });

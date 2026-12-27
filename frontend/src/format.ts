@@ -1,6 +1,6 @@
 export function formatBps(value: number | null | undefined) {
   if (value == null || !Number.isFinite(value)) {
-    return "n/d";
+    return "N/A";
   }
   if (value >= 1e9) {
     return `${(value / 1e9).toFixed(2)} Gbps`;
@@ -15,16 +15,16 @@ export function formatBps(value: number | null | undefined) {
 }
 
 export function formatMs(value: number | null | undefined) {
-  return value != null && Number.isFinite(value) ? `${value.toFixed(1)} ms` : "n/d";
+  return value != null && Number.isFinite(value) ? `${value.toFixed(1)} ms` : "N/A";
 }
 
 export function formatPct(value: number | null | undefined) {
-  return value != null && Number.isFinite(value) ? `${(value * 100).toFixed(2)}%` : "n/d";
+  return value != null && Number.isFinite(value) ? `${(value * 100).toFixed(2)}%` : "N/A";
 }
 
 export function formatUptime(seconds: number | null | undefined) {
   if (seconds == null || !Number.isFinite(seconds)) {
-    return "n/d";
+    return "N/A";
   }
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);

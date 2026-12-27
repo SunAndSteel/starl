@@ -67,15 +67,15 @@ function renderApp() {
 
 test("loads HTTP state and applies WebSocket snapshots to the query cache", async () => {
   const { client } = renderApp();
-  await screen.findByText("CONNECTED");
+  await screen.findByText("100.0 Mbps");
   const socketOptions = vi.mocked(createSocketClient).mock.calls.at(-1)?.[0];
-  const liveSnapshot = { ...snapshot, status: { state: "SEARCHING" } };
+  const liveSnapshot = { ...snapshot, status: { state: "SEARCHING", downlink_bps: 50000000 } };
 
   await act(async () => {
     await socketOptions?.onMessage(liveSnapshot);
   });
 
-  await screen.findByText("SEARCHING");
+  await screen.findByText("50.0 Mbps");
   expect(client.getQueryData(stateQueryKey)).toEqual(liveSnapshot);
 });
 
@@ -116,9 +116,9 @@ test("saving coordinates preserves the full draft through incoming snapshots", a
   fireEvent.change(screen.getByLabelText("Altitude m"), {
     target: { value: "123.456789" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Définir position" }));
+  fireEvent.click(screen.getByRole("button", { name: "Set position" }));
 
-  await screen.findByText("Position enregistrée.");
+  await screen.findByText("Position saved.");
   expect(fetch).toHaveBeenCalledWith(
     "/api/observer",
     expect.objectContaining({
@@ -145,20 +145,20 @@ test("rejects invalid observer input without sending a mutation", async () => {
   fireEvent.change(screen.getByLabelText("Latitude"), {
     target: { value: "" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Définir position" }));
+  fireEvent.click(screen.getByRole("button", { name: "Set position" }));
 
-  await screen.findByText("Entre une latitude, une longitude et une altitude valides.");
+  await screen.findByText("Enter a valid latitude, longitude and altitude.");
   expect(vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/observer")).toBe(false);
 });
 
 test("layer toggles and camera reset update the existing scene", async () => {
   renderApp();
-  await screen.findByText("CONNECTED");
+  await screen.findByDisplayValue("50.1");
   const scene = vi.mocked(createSkyScene).mock.results.at(-1)?.value;
   const sceneCount = vi.mocked(createSkyScene).mock.calls.length;
 
-  fireEvent.click(screen.getByRole("checkbox", { name: "Satellites en direct" }));
-  fireEvent.click(screen.getByRole("button", { name: "Réinitialiser la caméra" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Live satellites" }));
+  fireEvent.click(screen.getByRole("button", { name: "Reset camera" }));
 
   expect(scene.update).toHaveBeenLastCalledWith(snapshot, {
     mask: true,
@@ -175,18 +175,18 @@ test("TLE failures are visible and re-enable the action", async () => {
     vi.fn(
       async (url) =>
         new Response(
-          JSON.stringify(url === "/api/tle/refresh" ? { error: "Source indisponible" } : snapshot),
+          JSON.stringify(url === "/api/tle/refresh" ? { error: "Source unavailable" } : snapshot),
           { status: url === "/api/tle/refresh" ? 502 : 200 },
         ),
     ),
   );
   renderApp();
-  await screen.findByText("CONNECTED");
+  await screen.findByDisplayValue("50.1");
 
-  fireEvent.click(screen.getByRole("button", { name: "Rafraîchir TLE" }));
+  fireEvent.click(screen.getByRole("button", { name: "Refresh TLE" }));
 
-  await screen.findByText("Échec : Source indisponible. Catalogue précédent conservé.");
-  expect(screen.getByRole("button", { name: "Rafraîchir TLE" }).hasAttribute("disabled")).toBe(
+  await screen.findByText("Failed: Source unavailable. Previous catalog retained.");
+  expect(screen.getByRole("button", { name: "Refresh TLE" }).hasAttribute("disabled")).toBe(
     false,
   );
 });

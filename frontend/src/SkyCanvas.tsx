@@ -39,9 +39,9 @@ export function SkyCanvas({ snapshot, layers, sceneRef, onStatus }: SkyCanvasPro
   return (
     <div className="sky-main">
       <div className="sky-stage" ref={stageRef}>
-        <canvas id="sky-scene" ref={canvasRef} aria-label="Ciel Starlink en 3D" />
+        <canvas id="sky-scene" ref={canvasRef} aria-label="3D Starlink sky" />
         <div className="sky-cardinals" aria-hidden="true">
-          {Object.entries({ n: "N", s: "S", e: "E", o: "O" }).map(([id, label]) => (
+          {Object.entries({ n: "N", s: "S", e: "E", w: "W" }).map(([id, label]) => (
             <span
               key={id}
               id={`sky-cardinal-${id}`}
