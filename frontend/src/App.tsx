@@ -172,7 +172,7 @@ export function App() {
     <>
       <header className="masthead">
         <div>
-          <p className="eyebrow">Starlink</p>
+          <p className="eyebrow">Starl</p>
         </div>
         <nav className="scene-tools" aria-label="Panneaux de la vue">
           <button
@@ -231,7 +231,7 @@ export function App() {
             sceneRef={sceneRef}
             onStatus={setSceneStatus}
           />
-          <Panel id="status-panel" title="Statut en direct">
+          <Panel id="status-panel" title="Statut">
             <StatusPanel snapshot={snapshot} />
           </Panel>
         </div>

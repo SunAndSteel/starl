@@ -1,18 +1,18 @@
 # Starl
 
-Visualisation des données fournies par l'antenne starlink.
+Visualize Starlink dish telemetry, obstructions, and satellite tracking in a local web interface.
 
-![Starl](screen.jpeg)
+![Starl](docs/screen.jpeg)
 
-## Démarrer le projet
+## Getting started
 
-### Prérequis
+### Prerequisites
 
 - Python 3.10+
-- Node / Bun
-- Une antenne Starlink accessible sur le réseau local à l'adresse `192.168.100.1:9200`
+- Bun (used in the commands below)
+- A Starlink dish accessible on your local network at `192.168.100.1:9200`
 
-### Commandes
+### Setup
 
 ```bash
 python3 -m venv .venv
@@ -23,25 +23,21 @@ bun --cwd frontend --bun run build
 uvicorn server:app --host 127.0.0.1 --port 8000
 ```
 
-Ouvrir **http://127.0.0.1:8000**.
-Renseigner la latitude, la longitude et l'altitude de l'antenne dans l'interface pour activer le suivi des satellites.
+Open http://127.0.0.1:8000.
+Enter the dish's latitude, longitude, and altitude in the interface to enable satellite tracking.
 
----
-
-## Développement
+## Development
 
 ```bash
 bun --cwd frontend --bun run dev
 ```
 
-## Structure
+## Project structure
 
-- `backend/app/` : API FastAPI, collecte et analyse de la télémétrie
-- `backend/app/sky/` : moniteur, configuration, projections et obstructions
-- `backend/app/tracking/` : modèles, géométrie, catalogue TLE et suivi passif/orbital
-- `backend/app/exports/` : rendu, dessin et encodage PNG
-- `backend/app/storage.py` : persistance JSON
-- `frontend/` : interface et rendu WebGL
-- `data/` : données LTE
-
----
+- `backend/app/`: FastAPI API, telemetry collection and analysis
+- `backend/app/sky/`: monitoring, configuration, projections, and obstructions
+- `backend/app/tracking/`: models, geometry, TLE catalog, and passive/orbital tracking
+- `backend/app/exports/`: rendering, drawing, and PNG encoding
+- `backend/app/storage.py`: JSON persistence
+- `frontend/`: user interface and WebGL rendering
+- `data/`: TLE satellite data
