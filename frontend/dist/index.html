@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Moniteur Starlink</title>
-    <script type="module" crossorigin src="/assets/index-lD6zcxJ7.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BymyDeeA.css">
+    <script type="module" crossorigin src="/assets/index-BMbTauFP.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BwbA7EwD.css">
   </head>
   <body>
     <div id="app">
@@ -13,11 +13,16 @@
         <div>
           <p class="eyebrow">Starlink</p>
         </div>
+        <nav class="scene-tools" aria-label="Panneaux de la vue">
+          <button class="scene-tool" type="button" popovertarget="config-panel" aria-label="Configuration" title="Configuration"><i data-lucide="settings-2"></i></button>
+          <button class="scene-tool" type="button" popovertarget="status-panel" aria-label="Statut en direct" title="Statut en direct"><i data-lucide="activity"></i></button>
+        </nav>
       </header>
 
       <section class="sky-card">
         <div class="sky-layout">
-          <aside class="sky-sidebar sky-sidebar-left">
+          <aside id="config-panel" class="sky-sidebar sky-sidebar-left" popover="auto" aria-labelledby="config-title">
+            <div class="overlay-heading"><h2 id="config-title">Configuration</h2><button class="scene-tool" type="button" popovertarget="config-panel" popovertargetaction="hide" aria-label="Fermer la configuration" title="Fermer"><i data-lucide="x"></i></button></div>
             <section class="sidebar-card control-card">
               <p class="control-heading">Observateur</p>
               <div class="observer-fields">
@@ -56,9 +61,9 @@
             </div>
           </div>
 
-          <aside class="sky-sidebar sky-sidebar-right">
+          <aside id="status-panel" class="sky-sidebar sky-sidebar-right" popover="auto" aria-labelledby="status-title">
+            <div class="overlay-heading"><h2 id="status-title">Statut en direct</h2><button class="scene-tool" type="button" popovertarget="status-panel" popovertargetaction="hide" aria-label="Fermer le statut" title="Fermer"><i data-lucide="x"></i></button></div>
             <section class="sidebar-card status-card">
-              <h2>Statut en direct</h2>
               <div id="status-grid" class="metric-grid"></div>
               <div class="sky-footer">
                 <div id="sky-status" class="sky-meta"></div>

@@ -1,4 +1,7 @@
 import "./styles.css";
+import { createIcons, Settings2, Activity, X } from "lucide";
+
+createIcons({ icons: { Settings2, Activity, X } });
 
 import { createSkyRenderer } from "./renderers/skyView.js";
 import { createSocketClient } from "./socket.js";
@@ -14,6 +17,22 @@ import {
 
 const skyCanvas = document.getElementById("sky-scene");
 const skyStage = document.querySelector(".sky-stage");
+const satelliteTooltip = document.createElement("div");
+satelliteTooltip.className = "satellite-tooltip";
+satelliteTooltip.setAttribute("role", "tooltip");
+satelliteTooltip.hidden = true;
+skyStage.append(satelliteTooltip);
+let satellitePointer = null;
+skyCanvas.addEventListener("pointermove", (event) => {
+  satellitePointer = event.buttons || event.pointerType === "touch"
+    ? null : { x: event.clientX, y: event.clientY };
+});
+for (const eventName of ["pointerleave", "pointerdown", "pointercancel"]) {
+  skyCanvas.addEventListener(eventName, () => {
+    satellitePointer = null;
+    satelliteTooltip.hidden = true;
+  });
+}
 const skyStatus = document.getElementById("sky-status");
 const skyClusters = document.getElementById("sky-clusters");
 const exportButton = document.getElementById("export-button");
@@ -235,6 +254,35 @@ function projectWorldPointToStage(vector, cameraState, stageWidth, stageHeight) 
     y: ((-ndcY * 0.5) + 0.5) * stageHeight,
     visible,
   };
+}
+
+function updateSatelliteTooltip(cameraState, now, enabled) {
+  satelliteTooltip.hidden = true;
+  if (!satellitePointer || !enabled || !cameraState) return;
+  const bounds = skyCanvas.getBoundingClientRect();
+  const x = satellitePointer.x - bounds.left;
+  const y = satellitePointer.y - bounds.top;
+  if (x < 0 || y < 0 || x > bounds.width || y > bounds.height) return;
+  let nearest = null;
+  let distance = 12 * 12;
+  for (const satellite of animatedLiveSatellites(now)) {
+    if (satellite.opacity < 0.1) continue;
+    const point = projectWorldPointToStage(satellite.vector, cameraState, bounds.width, bounds.height);
+    if (!point?.visible) continue;
+    const squaredDistance = (point.x - x) ** 2 + (point.y - y) ** 2;
+    if (squaredDistance < distance) {
+      nearest = satellite;
+      distance = squaredDistance;
+    }
+  }
+  if (!nearest) return;
+  satelliteTooltip.textContent = nearest.name || `NORAD ${nearest.satId}`;
+  satelliteTooltip.hidden = false;
+  const stage = skyStage.getBoundingClientRect();
+  const left = satellitePointer.x - stage.left + 14;
+  const top = satellitePointer.y - stage.top - satelliteTooltip.offsetHeight - 12;
+  satelliteTooltip.style.left = `${clamp(left, 8, Math.max(8, stage.width - satelliteTooltip.offsetWidth - 8))}px`;
+  satelliteTooltip.style.top = `${clamp(top, 8, Math.max(8, stage.height - satelliteTooltip.offsetHeight - 8))}px`;
 }
 
 function updateSkyCardinals(cameraState) {
@@ -632,6 +680,7 @@ function renderSkyView(snapshot, now = satelliteClock.now(), updateUi = true) {
     ? `Rotation ${(cameraState.theta * 180 / Math.PI).toFixed(0)}°, inclinaison ${(cameraState.phi * 180 / Math.PI).toFixed(0)}°, distance ${cameraState.radius.toFixed(2)}`
     : "Glisse pour tourner, molette pour zoomer";
   updateSkyCardinals(cameraState);
+  updateSatelliteTooltip(cameraState, now, active.live && state.skyRendererSupportsWebgl);
   if (!updateUi && !state.skyRenderError) return;
 
   const obstructed = stats.obstructed_cells || 0;
