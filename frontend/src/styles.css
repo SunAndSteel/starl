@@ -239,6 +239,10 @@ h1 {
 }
 
 .ghost-button-compact {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
   padding: 9px 12px;
   border-radius: 14px;
@@ -645,6 +649,21 @@ canvas {
 }
 
 .refresh-status:empty { display: none; }
+
+.control-card form { margin-bottom: 8px; }
+.control-card form .refresh-status { margin-top: 8px; }
+.ghost-button svg { flex: 0 0 auto; }
+.scene-notice {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  right: 16px;
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
 
 .detail-list {
   display: grid;

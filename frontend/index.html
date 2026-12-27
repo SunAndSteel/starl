@@ -4,74 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Moniteur Starlink</title>
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
   </head>
   <body>
-    <div id="app">
-      <header class="masthead">
-        <div>
-          <p class="eyebrow">Starlink</p>
-        </div>
-        <nav class="scene-tools" aria-label="Panneaux de la vue">
-          <button class="scene-tool" type="button" popovertarget="config-panel" aria-label="Configuration" title="Configuration"><i data-lucide="settings-2"></i></button>
-          <button class="scene-tool" type="button" popovertarget="status-panel" aria-label="Statut en direct" title="Statut en direct"><i data-lucide="activity"></i></button>
-        </nav>
-      </header>
-
-      <section class="sky-card">
-        <div class="sky-layout">
-          <aside id="config-panel" class="sky-sidebar sky-sidebar-left" popover="auto" aria-labelledby="config-title">
-            <div class="overlay-heading"><h2 id="config-title">Configuration</h2><button class="scene-tool" type="button" popovertarget="config-panel" popovertargetaction="hide" aria-label="Fermer la configuration" title="Fermer"><i data-lucide="x"></i></button></div>
-            <section class="sidebar-card control-card">
-              <p class="control-heading">Observateur</p>
-              <div class="observer-fields">
-                <input id="observer-latitude" class="observer-input" type="text" inputmode="decimal" spellcheck="false" placeholder="Latitude" />
-                <input id="observer-longitude" class="observer-input" type="text" inputmode="decimal" spellcheck="false" placeholder="Longitude" />
-                <input id="observer-altitude" class="observer-input observer-input-altitude" type="text" inputmode="decimal" spellcheck="false" placeholder="Altitude m" />
-              </div>
-              <div class="action-stack">
-                <button id="observer-save-button" class="ghost-button ghost-button-compact" type="button">Définir position</button>
-                <button id="export-button" class="ghost-button ghost-button-compact" type="button">Exporter PNG</button>
-                <button id="tle-refresh-button" class="ghost-button ghost-button-compact" type="button">Rafraîchir TLE</button>
-                <p id="tle-refresh-status" class="refresh-status" role="status" aria-live="polite"></p>
-                <button id="sky-camera-reset" class="ghost-button ghost-button-compact" type="button">Réinitialiser vue</button>
-              </div>
-            </section>
-
-            <section class="sidebar-card control-card">
-              <p class="control-heading">Couches</p>
-              <div class="layer-stack">
-                <label class="layer-pill"><input id="layer-mask" type="checkbox" checked /> Carte d'obstruction</label>
-                <label class="layer-pill"><input id="layer-live" type="checkbox" checked /> Satellites en direct</label>
-                <label class="layer-pill"><input id="layer-dish" type="checkbox" checked /> Vecteur de l'antenne</label>
-              </div>
-            </section>
-          </aside>
-
-          <div class="sky-main">
-            <div class="sky-stage">
-              <canvas id="sky-scene"></canvas>
-              <div class="sky-cardinals" aria-hidden="true">
-                <span id="sky-cardinal-n" class="sky-cardinal">N</span>
-                <span id="sky-cardinal-s" class="sky-cardinal">S</span>
-                <span id="sky-cardinal-e" class="sky-cardinal">E</span>
-                <span id="sky-cardinal-o" class="sky-cardinal">O</span>
-              </div>
-            </div>
-          </div>
-
-          <aside id="status-panel" class="sky-sidebar sky-sidebar-right" popover="auto" aria-labelledby="status-title">
-            <div class="overlay-heading"><h2 id="status-title">Statut en direct</h2><button class="scene-tool" type="button" popovertarget="status-panel" popovertargetaction="hide" aria-label="Fermer le statut" title="Fermer"><i data-lucide="x"></i></button></div>
-            <section class="sidebar-card status-card">
-              <div id="status-grid" class="metric-grid"></div>
-              <div class="sky-footer">
-                <div id="sky-status" class="sky-meta"></div>
-                <div id="sky-clusters" class="sky-meta sky-meta-right"></div>
-              </div>
-            </section>
-          </aside>
-        </div>
-      </section>
-    </div>
+    <div id="app"></div>
   </body>
 </html>

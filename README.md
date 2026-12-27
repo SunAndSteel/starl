@@ -1,7 +1,7 @@
 # Starlink Monitor
 
 Tableau de bord local pour suivre une antenne Starlink en temps réel : débits, latence, bufferbloat, carte des obstructions et trajectoires des satellites.
-Le backend FastAPI diffuse les données par WebSocket vers une interface Vite/WebGL utilisant regl.
+Le backend FastAPI diffuse les données par WebSocket vers une interface React 19.3 / TypeScript avec Vite et regl. TanStack Query gère les requêtes HTTP, les mutations et le cache alimenté par les trames WebSocket.
 
 ## Démarrage local
 
@@ -37,6 +37,16 @@ bun --cwd frontend --bun run dev
 
 Ouvrir l'adresse affichée par Vite, par défaut **http://127.0.0.1:4173**.
 Les requêtes API et WebSocket sont transmises au backend sur le port 8000.
+
+Vérifications frontend (Node.js 24.15+ pour les tests) :
+
+```bash
+bun --cwd frontend run typecheck
+bun --cwd frontend run test
+bun --cwd frontend run build
+```
+
+Le build vérifie TypeScript avant de produire `frontend/dist`. Les composants, la couche réseau et le contrôleur de scène sont en TypeScript strict ; les modules de géométrie, d'animation et les renderers regl existants restent en JavaScript, avec leurs tests de non-régression.
 
 ## Structure
 

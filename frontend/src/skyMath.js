@@ -1,7 +1,3 @@
-export const SKY_VIEWBOX = 1000;
-export const SKY_CENTER = SKY_VIEWBOX / 2;
-export const SKY_RADIUS = 460;
-
 export function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
 }
@@ -91,15 +87,6 @@ export function normalizeProjection(width, height, projection) {
   };
 }
 
-export function projectSky(azimuth, elevation, projection) {
-  const radial = ((90 - elevation) / Math.max(1, 90 - projection.minElevation)) * SKY_RADIUS;
-  const theta = (azimuth * Math.PI) / 180;
-  return {
-    x: SKY_CENTER + Math.sin(theta) * radial,
-    y: SKY_CENTER - Math.cos(theta) * radial,
-  };
-}
-
 export function gridCellToAzEl(x, y, projection) {
   const dx = ((x + 0.5) - projection.centerX) / projection.radius;
   const dy = (projection.centerY - (y + 0.5)) / projection.radius;
@@ -111,24 +98,6 @@ export function gridCellToAzEl(x, y, projection) {
       projection.minElevation,
       90,
     ),
-  };
-}
-
-export function projectGridCell(x, y, projection) {
-  const dx = ((x + 0.5) - projection.centerX) / projection.radius;
-  const dy = ((y + 0.5) - projection.centerY) / projection.radius;
-  return {
-    x: SKY_CENTER + dx * SKY_RADIUS,
-    y: SKY_CENTER + dy * SKY_RADIUS,
-  };
-}
-
-export function projectVectorToSky(vector, projection) {
-  const { azimuth, elevation } = xyzToAzEl(vector);
-  return {
-    ...projectSky(azimuth, elevation, projection),
-    azimuth,
-    elevation,
   };
 }
 
@@ -166,9 +135,4 @@ export function buildFovBoundaryVectors(dishVec, halfAngleDeg, segments = 96) {
   }
 
   return points;
-}
-
-export function normalizeBeamQuality(rawQuality, halfAngleDeg) {
-  const floor = Math.cos((halfAngleDeg * Math.PI) / 180);
-  return clamp((rawQuality - floor) / Math.max(1 - floor, 1e-6), 0, 1);
 }
